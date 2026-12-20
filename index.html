@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="origin">
+<title>BD Grid Map</title>
+<script>
+// A live-location link from the app or the website (?s=TOKEN) opens the viewer page.
+if (new URLSearchParams(location.search).has('s')) { document.documentElement.style.display = 'none'; location.replace('view.html' + location.search + location.hash); }
+</script>
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root { --bg:#0b1220; --card:#131d33; --line:#26334f; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --warn:#fbbf24; --bad:#f87171; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; font-size:14px; }
+  #app { display:flex; height:100%; }
+  #side { width:340px; max-width:100%; overflow-y:auto; background:var(--bg); border-right:1px solid var(--line); padding:12px; padding-top:calc(12px + env(safe-area-inset-top,0px)); }
+  #mapwrap { position:relative; flex:1; min-width:0; }
+  #map { position:absolute; inset:0; }
+  h1 { font-size:1.05rem; margin:0 0 8px; }
+  h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:16px 0 6px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; margin:6px 0; }
+  input[type=email], input[type=password], input[type=text] { width:100%; padding:9px 10px; margin:0 0 6px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:#fff; font-size:.95rem; }
+  button { cursor:pointer; border:1px solid var(--line); background:#1b2a47; color:var(--text); border-radius:8px; padding:8px 10px; font-size:.85rem; }
+  button.primary { background:var(--accent); color:#04283a; border-color:var(--accent); font-weight:700; }
+  button.small { padding:4px 8px; font-size:.75rem; }
+  .row { display:flex; gap:6px; align-items:center; }
+  .row > * { flex:1; }
+  .muted { color:var(--muted); font-size:.78rem; }
+  .err { color:var(--bad); font-size:.82rem; margin:4px 0; }
+  .ok { color:#4ade80; font-size:.82rem; margin:4px 0; }
+  .dev { display:flex; gap:8px; align-items:flex-start; }
+  .dot { width:12px; height:12px; border-radius:50%; margin-top:3px; flex:none; border:2px solid #fff; }
+  .dev .info { flex:1; min-width:0; }
+  .dev .name { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .acts { display:flex; gap:6px; margin-top:6px; }
+  .tag { font-size:.66rem; padding:1px 7px; border-radius:99px; background:rgba(56,189,248,.18); color:#7dd3fc; margin-left:6px; }
+  .tag.shared { background:rgba(251,191,36,.16); color:var(--warn); }
+  #mapbtns { position:absolute; top:10px; right:10px; z-index:500; display:flex; flex-direction:column; gap:6px; }
+  #mapbtns button { background:rgba(15,23,42,.92); }
+  #tl { position:absolute; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom,0px)); z-index:600; background:rgba(15,23,42,.96); border:1px solid var(--line); border-radius:14px; padding:10px; display:none; max-height:55%; overflow:auto; }
+  #tl .days { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; }
+  #tl .days button { white-space:nowrap; flex:none; }
+  #tl .days button.on { background:var(--accent); color:#04283a; font-weight:700; }
+  #tl input[type=range] { width:100%; }
+  .leaflet-tooltip.devtip { background:rgba(15,23,42,.92); color:#fff; border:1px solid #475569; font-weight:700; }
+  select { width:100%; padding:8px; margin:0 0 6px; background:#0b1220; color:#fff; border:1px solid var(--line); border-radius:8px; font-size:.9rem; }
+  .code { font-size:1.5rem; font-weight:800; letter-spacing:3px; margin:4px 0; }
+  .banner { background:rgba(34,197,94,.14); border:1px solid #22c55e; border-radius:12px; padding:8px 10px; margin:6px 0; font-size:.82rem; }
+  .banner button { margin:4px 6px 0 0; }
+  .btn-danger { color:#fecaca; border-color:#7f1d1d; }
+  body.embed h1 { display:none; }
+  #side { display:flex; flex-direction:column; }
+  #side > * { flex:none; }
+  body.has #side > h1 { order:-3; } body.has #phtitle, body.has #list, body.has #listnote { order:-2; }   /* once signed in / joined: phones first */
+  .tag.guest { background:rgba(148,163,184,.18); color:#cbd5e1; }
+
+  /* ---- map tools: layers, measure, about, coordinates */
+  .panel { position:absolute; z-index:550; background:rgba(15,23,42,.96); border:1px solid var(--line); border-radius:12px; padding:10px; display:none; }
+  #layers { top:10px; right:104px; width:200px; }
+  #layers label { display:flex; gap:8px; align-items:center; padding:5px 0; font-size:.9rem; }
+  #layers input { width:auto; margin:0; }
+  #measure { top:10px; left:54px; max-width:calc(100% - 175px); min-width:200px; }
+  #measure .res { font-size:1rem; font-weight:700; margin:6px 0 2px; }
+  #measure .sub { color:var(--muted); font-size:.78rem; line-height:1.5; }
+  #measure .seg button.on { background:var(--accent); color:#04283a; font-weight:700; }
+  #coords { position:absolute; right:10px; bottom:26px; z-index:450; background:rgba(15,23,42,.88); color:#e2e8f0; border:1px solid var(--line); border-radius:8px; padding:3px 8px; font-size:.75rem; font-variant-numeric:tabular-nums; cursor:copy; }
+  #aboutbg { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:16px; }
+  #aboutbox { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; max-width:460px; max-height:85%; overflow:auto; line-height:1.55; }
+  #aboutbox h3 { margin:0 0 4px; font-size:1.1rem; }
+  #aboutbox h4 { margin:12px 0 2px; font-size:.82rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .gl { position:relative; }
+  .gl span { position:absolute; white-space:nowrap; font:600 10px system-ui,sans-serif; color:#fde047; text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000; }
+  .gl-x span { transform:translateX(-50%); top:2px; }
+  .gl-y span { left:3px; transform:translateY(-120%); }
+  .leaflet-control-scale-line { background:rgba(15,23,42,.8); color:#fff; border-color:#fff; }
+  @media (max-width:760px) {
+    #app { flex-direction:column-reverse; }
+    #side { width:100%; height:48%; border-right:0; border-top:1px solid var(--line); }
+    #mapwrap { flex:none; height:52%; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h1>BD Grid Map · Live dashboard</h1>
+    <div id="bbanner"></div>
+
+    <div class="card" id="loginbox">
+      <div class="muted" style="margin-bottom:6px">Sign in with the same email you use in the app, or press “Create account”. You can add several accounts and see all their phones on one map.</div>
+      <input type="email" id="em" placeholder="Email" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
+      <div class="row"><button class="primary" onclick="addAccount()">Sign in / add account</button><button onclick="createAccount()">Create account</button></div>
+      <div class="row" style="margin-top:6px"><button class="small" onclick="resetPassword()">Forgot password?</button></div>
+      <label class="muted" style="display:block;margin-top:6px"><input type="checkbox" id="keep" style="width:auto;margin:0 4px 0 0"> Keep me signed in on this browser (do not tick on a shared computer)</label>
+      <div id="loginmsg" class="err"></div>
+    </div>
+
+    <h2>Accounts</h2>
+    <div id="accounts"></div>
+
+    <h2>Join with a code (no sign-in needed)</h2>
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px">Someone gave you a code from their app? Type it here to see their phones. <b>No account needed</b> - just the code.</div>
+      <div id="joinwho"></div>
+      <input type="text" id="code" placeholder="Code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="14">
+      <div class="row"><button onclick="joinCode()">Join</button></div>
+      <div id="joinmsg" class="muted"></div>
+    </div>
+
+    <h2>Share my phones with other people</h2>
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px">Create a code and send it. They type it in their app or on this website - without your password. You can remove anyone at any time.</div>
+      <div id="invwho"></div>
+      <div class="row"><button onclick="makeInvite()">Create invite code</button></div>
+      <div id="invbox"></div>
+      <div class="muted" style="margin:8px 0 4px">People who can see these phones:</div>
+      <div id="viewers"><div class="muted">Sign in with an account to manage this.</div></div>
+    </div>
+
+    <h2>This browser as a tracker</h2>
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px">Use this browser like the app. It works only while this page stays open (on a phone: screen on). To track with the screen off, use the app.</div>
+      <b>Share my live location (link)</b>
+      <input type="text" id="sh-name" maxlength="30" placeholder="Name shown on the map (optional)" style="margin-top:6px">
+      <select id="sh-mins"><option value="15">15 minutes</option><option value="60" selected>1 hour</option><option value="180">3 hours</option><option value="480">8 hours</option><option value="1430">24 hours (longest)</option></select>
+      <div class="row"><button id="sh-btn" onclick="startSharing()">Start sharing</button></div>
+      <div id="sh-box"></div>
+    </div>
+    <div class="card">
+      <b>Report this browser as a phone</b>
+      <div class="muted" style="margin:4px 0 6px">It then appears in “Phones” (and in the app) with its track line.</div>
+      <div id="repwho"></div>
+      <input type="text" id="rep-name" maxlength="30" value="This browser" placeholder="Name of this browser">
+      <div class="row"><button id="rep-btn" onclick="startReport()">Report this browser</button></div>
+      <div id="rep-box" class="muted"></div>
+    </div>
+
+    <h2 id="phtitle">Phones</h2>
+    <div id="list"><div class="muted">Sign in, or type a code, to see phones.</div></div>
+    <div class="muted" id="listnote" style="margin-top:14px">Positions appear only while a phone is switched on to report, has internet, and Background tracking is on in the app.</div>
+  </aside>
+
+  <main id="mapwrap">
+    <div id="map"></div>
+    <div id="mapbtns">
+      <button id="basebtn" onclick="toggleBase()">Street map</button>
+      <button onclick="fitAll()">Show all</button>
+      <button onclick="toggleLayers()">Overlays</button>
+      <button onclick="toggleMeasure()">Measure</button>
+      <button onclick="showAbout(true)">About</button>
+    </div>
+    <div id="layers" class="panel">
+      <b>Overlays</b>
+      <label><input type="checkbox" id="ov-places"> Place names</label>
+      <label><input type="checkbox" id="ov-roads"> Roads</label>
+      <label><input type="checkbox" id="ov-grid"> Lat / Lon grid</label>
+      <label><input type="checkbox" id="ov-coords"> Coordinates</label>
+    </div>
+    <div id="measure" class="panel">
+      <div class="row seg" style="margin-bottom:6px"><button id="m-dist" class="on" onclick="setMeasureMode('dist')">Distance</button><button id="m-area" onclick="setMeasureMode('area')">Area</button></div>
+      <div class="sub" id="m-hint">Tap the map to add points.</div>
+      <div class="res" id="m-res">-</div>
+      <div class="sub" id="m-sub"></div>
+      <div class="row" style="margin-top:8px"><button class="small" onclick="measureUndo()">Undo</button><button class="small" onclick="measureClear()">Clear</button><button class="small" onclick="toggleMeasure()">Close</button></div>
+    </div>
+    <div id="coords" title="Tap to copy" style="display:none"></div>
+    <div id="tl">
+      <div class="row" style="margin-bottom:6px"><b id="tl-title" style="flex:3">Timeline</b><button class="small" style="flex:none" onclick="closeTimeline()">✕ Close</button></div>
+      <div class="muted">Pick a day:</div>
+      <div class="days" id="tl-days"></div>
+      <div id="tl-stats" class="muted" style="margin:4px 0"></div>
+      <div id="tl-ctl" style="display:none">
+        <input type="range" id="tl-range" min="0" max="0" value="0" oninput="scrub(+this.value)">
+        <div class="row"><span id="tl-time" class="muted" style="flex:3"></span><button class="small" id="tl-play" onclick="playPause()" style="flex:none">▶ Play</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="aboutbg" onclick="if(event.target===this)showAbout(false)">
+  <div id="aboutbox">
+    <h3>BD Grid Map · Web</h3>
+    <div class="muted">Web version 1.0 · same account and data as the app</div>
+    <h4>What it does</h4>
+    <div>See your phones live on one map, replay a day's track on the timeline, share a live-location link, and give other people access with a code.</div>
+    <h4>Map tools</h4>
+    <div>Satellite / street map, place-name, road and lat/lon grid overlays, scale bar, coordinates, and distance / area measuring.</div>
+    <h4>Privacy</h4>
+    <div>Positions are stored in your own Firebase database. A shared link works only until the time you chose, or until you press Stop. Your sign-in is kept in this browser only if you tick “Keep me signed in”.</div>
+    <h4>Limits of a website</h4>
+    <div>A browser can report or share its location only while this page stays open with the screen on. For tracking with the screen off, use the app.</div>
+    <h4>Map data</h4>
+    <div>Satellite and labels: Esri, Maxar, Earthstar Geographics. Street map: © OpenStreetMap contributors. Map engine: Leaflet.</div>
+    <div class="row" style="margin-top:12px"><button class="primary" onclick="showAbout(false)">Close</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+// ------------ SETTINGS (same project as the app) ------------
+const API_KEY  = 'AIzaSyC2dbuypACZOzN2Va5yGEnyMvklVOLDsLo';
+const DB_URL   = 'https://bd-grid-map-default-rtdb.asia-southeast1.firebasedatabase.app';
+const ESRI_KEY = '';   // ArcGIS Location Platform API key (Basemaps). Empty = Esri's free public server, like the app. For a public website, use a key.
+// Map sources: edit only here. Satellite is the default.
+const BASES = {
+  sat:    { name: 'Satellite', next: 'Street map', max: 19,
+            url: ESRI_KEY ? 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + ESRI_KEY
+                          : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            attr: 'Esri, Maxar, Earthstar Geographics' },
+  street: { name: 'Street', next: 'Satellite', max: 19, url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap contributors' }
+};
+// -----------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'bdgrid_web_sessions';
+// 16 clearly different colours. The SAME phone gets the SAME colour in the app and on the website (picked from the phone's id).
+const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#eab308', '#6366f1', '#10b981', '#f43f5e', '#0ea5e9', '#d946ef'];
+let sessions = [];                    // {email, uid, rt, idt, exp}
+const models = new Map();             // "ownerUid/deviceId" -> device
+const owners = new Map();             // ownerUid -> {uid, email, own}
+let colorN = 0, baseKey = 'sat', baseLayer = null, polling = false, markers = new Map();
+
+// ---------------------------------------------------------------- map
+const map = L.map('map', { zoomControl: true }).setView([23.7, 90.4], 7);
+function setBase(k) {
+  baseKey = k;
+  if (baseLayer) map.removeLayer(baseLayer);
+  baseLayer = L.tileLayer(BASES[k].url, { maxZoom: BASES[k].max, attribution: BASES[k].attr }).addTo(map);
+  $('basebtn').textContent = BASES[k].next === 'Satellite' ? 'Satellite map' : 'Street map';
+}
+function toggleBase() { setBase(baseKey === 'sat' ? 'street' : 'sat'); }
+setBase('sat');
+
+// ---------------------------------------------------------------- auth (Firebase REST, no library)
+function friendly(j) {
+  const m = (j && j.error && j.error.message) || '';
+  if (/EMAIL_EXISTS/.test(m)) return 'This email already has an account - press “Sign in”.';
+  if (/WEAK_PASSWORD/.test(m)) return 'The password must be at least 6 characters.';
+  if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m)) return 'Wrong email or password, or this account does not exist yet (press “Create account” to make one).';
+  if (/INVALID_EMAIL|MISSING_EMAIL/.test(m)) return 'Please type a valid email.';
+  if (/MISSING_PASSWORD/.test(m)) return 'Please type the password.';
+  if (/TOO_MANY_ATTEMPTS/.test(m)) return 'Too many tries - wait a few minutes.';
+  if (/USER_DISABLED/.test(m)) return 'This account is disabled.';
+  if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY_OPERATION/.test(m)) return 'Guest access is switched off in Firebase (Authentication > Sign-in method > Anonymous must be ON).';
+  return m ? 'Sign-in error: ' + m : 'Could not reach the server.';
+}
+async function postJson(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(friendly(j));
+  return j;
+}
+async function signIn(email, pw) {
+  const j = await postJson('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + API_KEY, { email: email, password: pw, returnSecureToken: true });
+  return { email: j.email || email, uid: j.localId, rt: j.refreshToken, idt: j.idToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 60000 };
+}
+async function tokenOf(s) {
+  if (s.idt && Date.now() < s.exp) return s.idt;
+  const r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + API_KEY, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.rt) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { dropSession(s); throw new Error('Session ended - sign in again.'); }
+  s.idt = j.id_token; s.rt = j.refresh_token || s.rt; s.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 60000;
+  saveSessions();
+  return s.idt;
+}
+async function dbReq(method, path, s, body, query) {
+  const t = await tokenOf(s);
+  const r = await fetch(DB_URL + '/' + path + '.json?auth=' + encodeURIComponent(t) + (query || ''), {
+    method: method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+const dbGet = (path, s, query) => dbReq('GET', path, s, null, query);
+
+async function guestSession() {         // "no account": Firebase gives an anonymous id, the code then connects it to the owner's phones
+  const j = await postJson('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API_KEY, { returnSecureToken: true });
+  return { email: 'Guest (joined by code)', uid: j.localId, rt: j.refreshToken, idt: j.idToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 60000, guest: true };
+}
+function saveSessions() {
+  try {
+    localStorage.removeItem(KEY); sessionStorage.removeItem(KEY);
+    if (!sessions.length) return;
+    const pack = (x) => ({ email: x.email, uid: x.uid, rt: x.rt, guest: !!x.guest });
+    const keep = $('keep').checked;
+    const loc = sessions.filter((x) => x.guest || keep).map(pack), ses = sessions.filter((x) => !(x.guest || keep)).map(pack);
+    if (loc.length) localStorage.setItem(KEY, JSON.stringify(loc));
+    if (ses.length) sessionStorage.setItem(KEY, JSON.stringify(ses));
+  } catch (e) { }
+}
+function loadSessions() {
+  try {
+    const inLocal = localStorage.getItem(KEY), inSess = sessionStorage.getItem(KEY);
+    const all = (inLocal ? JSON.parse(inLocal) : []).concat(inSess ? JSON.parse(inSess) : []);
+    sessions = all.map((x) => ({ email: x.email, uid: x.uid, rt: x.rt, guest: !!x.guest, idt: '', exp: 0 }));
+    const acc = sessions.filter((x) => !x.guest);
+    $('keep').checked = !!(inLocal && JSON.parse(inLocal).some((x) => !x.guest));
+  } catch (e) { }
+}
+function dropSession(s) {
+  sessions = sessions.filter((x) => x !== s);
+  for (const [k, m] of models) if (m.sess === s) { models.delete(k); removeMarker(k); }
+  for (const [k, o] of owners) if (o.sess === s) owners.delete(k);
+  saveSessions(); renderAccounts(); renderList();
+}
+async function addAccount() {
+  const em = $('em').value.trim(), pw = $('pw').value;
+  $('loginmsg').textContent = '';
+  if (!em || !pw) { $('loginmsg').textContent = 'Please type the email and the password.'; return; }
+  if (sessions.some((x) => x.email.toLowerCase() === em.toLowerCase())) { $('loginmsg').textContent = 'This account is already added.'; return; }
+  try {
+    const s = await signIn(em, pw);
+    sessions.push(s); $('pw').value = ''; $('em').value = '';
+    saveSessions(); renderAccounts(); await pollAll(); loadViewers();
+  } catch (e) { $('loginmsg').textContent = e.message || 'Could not sign in.'; }
+}
+function signOut(i) { const s = sessions[i]; if (s) dropSession(s); }
+
+// ---------------------------------------------------------------- live data
+function hashId(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
+function assignColors() {                 // every phone its own colour; if two phones pick the same one, the next free colour is used
+  const ids = Array.from(new Set(Array.from(models.values()).map((m) => m.id))).sort(), used = new Set(), pick = {};
+  ids.forEach((id) => { let i = hashId(id) % COLORS.length, n = 0; while (used.has(i) && n++ < COLORS.length) i = (i + 1) % COLORS.length; used.add(i); pick[id] = COLORS[i]; });
+  models.forEach((m) => { m.color = pick[m.id]; });
+}
+function colorFor() { return '#38bdf8'; }
+async function pollOwner(s, ouid, email, own, reached) {
+  const d = (await dbGet('devices/' + ouid, s)) || {};
+  reached.add(ouid);
+  const prev = owners.get(ouid);
+  if (!prev || (!prev.own && own)) owners.set(ouid, { uid: ouid, email: email, own: own, sess: s });
+  const present = new Set();
+  Object.keys(d).forEach((id) => {
+    const v = d[id]; if (!v || typeof v !== 'object') return;
+    const key = ouid + '/' + id; present.add(key);
+    const m = models.get(key) || { key: key, ouid: ouid, id: id, color: colorFor(), visible: true };
+    Object.assign(m, { name: v.name || v.model || 'Phone', lat: v.lat, lon: v.lon, t: v.t, bat: v.bat, acc: v.acc, ownerEmail: email, own: own, sess: s });
+    models.set(key, m);
+  });
+  for (const k of Array.from(models.keys())) if (k.indexOf(ouid + '/') === 0 && !present.has(k)) { models.delete(k); removeMarker(k); }
+}
+async function pollAll() {
+  if (polling) return; polling = true;
+  const reached = new Set();
+  try {
+    for (const s of sessions.slice()) {
+      try {
+        await pollOwner(s, s.uid, s.email, true, reached);
+        const w = (await dbGet('watching/' + s.uid, s)) || {};
+        for (const ouid of Object.keys(w)) {
+          if (ouid === s.uid || reached.has(ouid)) continue;
+          try { await pollOwner(s, ouid, (w[ouid] && w[ouid].email) || 'shared account', false, reached); }
+          catch (e) { if (e.status === 401 || e.status === 403) { for (const k of Array.from(models.keys())) if (k.indexOf(ouid + '/') === 0) { models.delete(k); removeMarker(k); } } }
+        }
+      } catch (e) { /* this account failed this round; try again next time */ }
+    }
+  } finally { polling = false; }
+  assignColors(); updateMarkers(); renderListIfChanged();
+}
+
+// ---------------------------------------------------------------- markers + list
+function removeMarker(key) { const mk = markers.get(key); if (mk) { map.removeLayer(mk); markers.delete(key); } }
+function ago(ms) {
+  if (!ms) return 'no position yet';
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return s + ' s ago'; if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago';
+}
+function updateMarkers() {
+  let first = markers.size === 0;
+  for (const [key, m] of models) {
+    const ok = m.visible && typeof m.lat === 'number' && typeof m.lon === 'number';
+    let mk = markers.get(key);
+    if (!ok) { if (mk) removeMarker(key); continue; }
+    const stale = Date.now() - (m.t || 0) > 600000;
+    if (!mk) {
+      mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 3, fillColor: m.color, fillOpacity: 1 }).addTo(map);
+      mk.bindTooltip('', { permanent: true, direction: 'top', offset: [0, -8], className: 'devtip' });
+      mk.on('click', () => focusDev(key));
+      markers.set(key, mk);
+    }
+    mk.setLatLng([m.lat, m.lon]);
+    mk.setStyle({ fillOpacity: stale ? 0.45 : 1, fillColor: m.color });
+    mk.setTooltipContent(esc(m.name) + (stale ? ' (' + esc(ago(m.t)) + ')' : ''));
+  }
+  if (first && markers.size) fitAll();
+}
+function fitAll() {
+  const pts = []; markers.forEach((mk) => pts.push(mk.getLatLng()));
+  if (!pts.length) return;
+  if (pts.length === 1) map.setView(pts[0], 16); else map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 17 });
+}
+function focusDev(key) { const m = models.get(key); if (m && typeof m.lat === 'number') map.setView([m.lat, m.lon], Math.max(map.getZoom(), 16)); }
+function toggleVis(key, on) { const m = models.get(key); if (m) { m.visible = !!on; updateMarkers(); } }
+
+const SEL = {};                        // which account is picked in each drop-down (kept while the lists redraw)
+function selHtml(id, list, valueIsSessionIndex) {
+  if (list.length < 2) return '';
+  return '<select id="' + id + '" onchange="SEL.' + id + '=+this.value">' + list.map((x, i) => {
+    const v = valueIsSessionIndex ? sessions.indexOf(x) : i;
+    return '<option value="' + v + '"' + ((SEL[id] || 0) === v ? ' selected' : '') + '>' + esc(x.email) + '</option>'; }).join('') + '</select>';
+}
+function realSessions() { return sessions.filter((x) => !x.guest); }
+function pickReal(id) { const l = realSessions(); return l[Math.min(SEL[id] || 0, l.length - 1)] || null; }
+function renderAccounts() {
+  document.body.classList.toggle('has', sessions.length > 0);
+  $('accounts').innerHTML = sessions.length ? sessions.map((s, i) =>
+    '<div class="card row"><div style="flex:3;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(s.email) + '</div>' +
+    '<button class="small" style="flex:none" onclick="signOut(' + i + ')">' + (s.guest ? 'Leave' : 'Sign out') + '</button>' +
+    (s.guest ? '' : '<button class="small btn-danger" style="flex:none" onclick="deleteAccount(\'' + esc(s.uid) + '\')">' + (isArmed('del' + s.uid) ? 'Tap again to DELETE' : 'Delete') + '</button>') + '</div>').join('')
+    : '<div class="muted">No account signed in.</div>';
+  $('joinwho').innerHTML = selHtml('joinsel', sessions, true);
+  $('invwho').innerHTML = selHtml('invsel', realSessions(), false);
+  $('repwho').innerHTML = selHtml('repsel', realSessions(), false);
+  renderViewers(); updateBoxes();
+}
+let listSig = '';
+function renderListIfChanged() {
+  const sig = sessions.length + '|' + armKey + '|' + JSON.stringify(Array.from(models.values()).map((m) => [m.key, m.name, m.t, m.bat, m.acc, m.visible, m.color, m.own, m.ownerEmail]));
+  if (sig === listSig) return;
+  listSig = sig; renderList();
+}
+function renderList() {
+  if (!models.size) { $('list').innerHTML = '<div class="muted">' + (sessions.length ? 'No phone has reported yet.' : 'Sign in, or type a code, to see phones.') + '</div>'; return; }
+  const groups = new Map();
+  for (const m of models.values()) { if (!groups.has(m.ouid)) groups.set(m.ouid, []); groups.get(m.ouid).push(m); }
+  const order = Array.from(groups.keys()).sort((a, b) => ((owners.get(b) || {}).own ? 1 : 0) - ((owners.get(a) || {}).own ? 1 : 0));
+  $('list').innerHTML = order.map((ouid) => {
+    const o = owners.get(ouid) || { email: '', own: false };
+    const devs = groups.get(ouid).sort((a, b) => (b.t || 0) - (a.t || 0));
+    return '<div class="muted" style="margin:10px 0 2px"><b>' + esc(o.email) + '</b><span class="tag ' + (o.own ? '' : 'shared') + '">' + (o.own ? 'my account' : 'shared with me') + '</span>' +
+      (o.own ? '' : ' <button class="small btn-danger" style="margin-left:6px" onclick="stopWatching(\'' + esc(ouid) + '\')">' + (isArmed('sw' + ouid) ? 'Tap again to stop' : 'Stop watching') + '</button>') + '</div>' +
+      devs.map((m) => '<div class="card dev"><span class="dot" style="background:' + m.color + '"></span><div class="info"><div class="name">' + esc(m.name) + '</div>' +
+        '<div class="muted">Seen ' + esc(ago(m.t)) + (typeof m.bat === 'number' && m.bat >= 0 ? ' · battery ' + m.bat + '%' : '') + (m.acc ? ' · ±' + m.acc + ' m' : '') + '</div>' +
+        '<div class="acts"><label class="muted"><input type="checkbox" style="width:auto;margin:0 4px 0 0" ' + (m.visible ? 'checked ' : '') + 'onchange="toggleVis(\'' + esc(m.key) + '\',this.checked)">Show</label>' +
+        '<button class="small" onclick="focusDev(\'' + esc(m.key) + '\')">Locate</button><button class="small" onclick="openTimeline(\'' + esc(m.key) + '\')">Timeline</button>' +
+        (m.own && !(m.sess && m.sess.guest) ? '<button class="small btn-danger" onclick="removeDevice(\'' + esc(m.key) + '\')">' + (isArmed('rm' + m.key) ? 'Tap again' : 'Remove') + '</button>' : '') + '</div></div></div>').join('');
+  }).join('');
+}
+
+// ---------------------------------------------------------------- join with a code
+async function joinCode() {
+  const code = $('code').value.trim().toUpperCase().replace(/[\s-]/g, ''), msg = $('joinmsg');
+  msg.className = 'muted';
+  if (code.length < 6 || !/^[A-Z0-9]+$/.test(code)) { msg.textContent = 'Please type the code you were given.'; return; }
+  let s, madeGuest = false;
+  if (!sessions.length) {                                   // no account: continue as a guest
+    try { s = await guestSession(); sessions.push(s); madeGuest = true; saveSessions(); renderAccounts(); }
+    catch (e) { msg.className = 'err'; msg.textContent = e.message || 'Could not start.'; return; }
+  } else { const sel = $('joinsel'); s = sessions[sel ? +sel.value : 0]; }
+  try {
+    const inv = await dbGet('invites/' + code, s);
+    if (!inv) throw Object.assign(new Error('Code not found or expired.'), { soft: true });
+    if (!inv.exp || inv.exp < Date.now()) throw Object.assign(new Error('This code has expired. Ask for a new one.'), { soft: true });
+    if (!inv.owner || inv.owner === s.uid) throw Object.assign(new Error('That is your own code.'), { soft: true });
+    const now = Date.now();
+    await dbReq('PUT', 'grants/' + inv.owner + '/' + s.uid, s, { t: now, email: s.email, code: code });
+    await dbReq('PUT', 'watching/' + s.uid + '/' + inv.owner, s, { t: now, email: inv.email || '' });
+    msg.className = 'ok'; msg.textContent = 'Joined. You can now see the phones of ' + (inv.email || 'this account') + '.';
+    $('code').value = ''; await pollAll();
+    $('side').scrollTop = 0;                                // phones are listed at the top now
+  } catch (e) {
+    if (madeGuest) dropSession(s);                          // nothing was joined, do not keep an empty guest
+    msg.className = 'err'; msg.textContent = e.soft ? e.message : 'Could not join (' + (e.message || 'error') + ').';
+  }
+}
+
+// ---------------------------------------------------------------- timeline (saved track lines, day by day)
+const tl = { m: null, day: null, pts: [], line: null, a: null, b: null, cur: null, timer: null };
+function dayLabel(k) { return k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8); }
+function clearTrack() {
+  clearInterval(tl.timer); tl.timer = null; $('tl-play').textContent = '▶ Play';
+  [tl.line, tl.a, tl.b, tl.cur].forEach((l) => { if (l) map.removeLayer(l); });
+  tl.line = tl.a = tl.b = tl.cur = null; tl.pts = []; $('tl-ctl').style.display = 'none'; $('tl-stats').textContent = '';
+}
+function closeTimeline() { clearTrack(); tl.m = null; $('tl').style.display = 'none'; }
+async function openTimeline(key) {
+  const m = models.get(key); if (!m) return;
+  clearTrack(); tl.m = m; tl.day = null;
+  $('tl').style.display = 'block'; $('tl-title').textContent = 'Timeline - ' + m.name; $('tl-days').innerHTML = '<span class="muted">Loading days…</span>';
+  try {
+    const days = (await dbGet('trails/' + m.ouid + '/' + m.id, m.sess, '&shallow=true')) || {};
+    const keys = Object.keys(days).sort().reverse();
+    if (!keys.length) { $('tl-days').innerHTML = '<span class="muted">No track saved yet. In the app switch on “Report this phone’s location” and move around; tracks appear here.</span>'; return; }
+    $('tl-days').innerHTML = keys.map((k) => '<button data-day="' + k + '" onclick="loadDay(\'' + k + '\')">' + dayLabel(k) + '</button>').join('');
+    loadDay(keys[0]);
+  } catch (e) { $('tl-days').innerHTML = '<span class="err">Could not load days (' + esc(e.message) + ').</span>'; }
+}
+function km(a, b) {
+  const R = 6371, rad = Math.PI / 180, dLa = (b[0] - a[0]) * rad, dLo = (b[1] - a[1]) * rad;
+  const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+async function loadDay(day) {
+  const m = tl.m; if (!m) return;
+  clearTrack(); tl.day = day;
+  Array.from($('tl-days').children).forEach((b) => { b.className = b.getAttribute('data-day') === day ? 'on' : ''; });
+  $('tl-stats').textContent = 'Loading…';
+  try {
+    const raw = (await dbGet('trails/' + m.ouid + '/' + m.id + '/' + day, m.sess)) || {};
+    const pts = Object.keys(raw).map((k) => raw[k]).filter((p) => p && typeof p.a === 'number' && typeof p.o === 'number').sort((x, y) => x.t - y.t);
+    if (!pts.length) { $('tl-stats').textContent = 'No points on this day.'; return; }
+    tl.pts = pts;
+    const ll = pts.map((p) => [p.a, p.o]);
+    tl.line = L.polyline(ll, { color: m.color, weight: 5, opacity: .9 }).addTo(map);
+    tl.a = L.circleMarker(ll[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#22c55e', fillOpacity: 1 }).addTo(map).bindTooltip('Start', { direction: 'top' });
+    tl.b = L.circleMarker(ll[ll.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ef4444', fillOpacity: 1 }).addTo(map).bindTooltip('End', { direction: 'top' });
+    tl.cur = L.circleMarker(ll[0], { radius: 7, color: '#000', weight: 2, fillColor: '#facc15', fillOpacity: 1 }).addTo(map);
+    let dist = 0; for (let i = 1; i < ll.length; i++) dist += km(ll[i - 1], ll[i]);
+    const t0 = new Date(pts[0].t), t1 = new Date(pts[pts.length - 1].t);
+    $('tl-stats').textContent = dayLabel(day) + ' · ' + pts.length + ' points · ' + dist.toFixed(1) + ' km · ' + t0.toLocaleTimeString() + ' → ' + t1.toLocaleTimeString();
+    const r = $('tl-range'); r.max = String(pts.length - 1); r.value = '0'; $('tl-ctl').style.display = 'block';
+    scrub(0); map.fitBounds(tl.line.getBounds(), { padding: [50, 50] });
+  } catch (e) { $('tl-stats').textContent = 'Could not load this day (' + e.message + ').'; }
+}
+function scrub(i) {
+  const p = tl.pts[i]; if (!p || !tl.cur) return;
+  tl.cur.setLatLng([p.a, p.o]); $('tl-range').value = String(i);
+  $('tl-time').textContent = new Date(p.t).toLocaleTimeString() + '  (' + (i + 1) + ' / ' + tl.pts.length + ')';
+}
+function playPause() {
+  if (tl.timer) { clearInterval(tl.timer); tl.timer = null; $('tl-play').textContent = '▶ Play'; return; }
+  if (!tl.pts.length) return;
+  if (+$('tl-range').value >= tl.pts.length - 1) scrub(0);
+  $('tl-play').textContent = '❚❚ Pause';
+  tl.timer = setInterval(() => {
+    const i = +$('tl-range').value + 1;
+    if (i >= tl.pts.length) { clearInterval(tl.timer); tl.timer = null; $('tl-play').textContent = '▶ Play'; return; }
+    scrub(i);
+  }, 80);
+}
+
+
+// ================================================================ V3.21: everything the app can do, also here
+const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+const TRAIL_KEEP_DAYS = 30;                      // same as the app (LiveConfig.TRAIL_KEEP_DAYS)
+let armKey = '', armTimer = null;
+function isArmed(k) { return armKey === k; }
+function renderAll() { renderAccounts(); listSig = ''; renderList(); }
+function tapTwice(k, fn) {                        // risky actions need a second tap within 5 seconds
+  if (armKey === k) { armKey = ''; clearTimeout(armTimer); renderAll(); fn(); return; }
+  armKey = k; clearTimeout(armTimer); armTimer = setTimeout(() => { armKey = ''; renderAll(); }, 5000); renderAll();
+}
+function sayLogin(t, ok) { const m = $('loginmsg'); m.className = ok ? 'ok' : 'err'; m.textContent = t; }
+function newToken(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint8Array(10); crypto.getRandomValues(b); return Array.from(b).map((x) => A[x % A.length]).join(''); }
+const r6 = (v) => Math.round(v * 1e6) / 1e6;
+function dayKey(t) { const d = new Date(t); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+function meters(a, b, c, d) { const dx = (d - b) * 111320 * Math.cos(((a + c) / 2) * Math.PI / 180), dy = (c - a) * 110540; return Math.sqrt(dx * dx + dy * dy); }
+
+// ---- accounts: create, reset password, delete
+async function createAccount() {
+  const em = $('em').value.trim(), pw = $('pw').value;
+  if (!em || !pw) { sayLogin('Please type an email and a password (6+ characters).'); return; }
+  if (sessions.some((x) => x.email.toLowerCase() === em.toLowerCase())) { sayLogin('This account is already added.'); return; }
+  try {
+    const j = await postJson(AUTH + 'signUp?key=' + API_KEY, { email: em, password: pw, returnSecureToken: true });
+    sessions.push({ email: j.email || em, uid: j.localId, rt: j.refreshToken, idt: j.idToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 60000 });
+    $('pw').value = ''; $('em').value = ''; saveSessions(); renderAccounts(); sayLogin('Account created and signed in.', true); await pollAll();
+  } catch (e) { sayLogin(e.message || 'Could not create the account.'); }
+}
+async function resetPassword() {
+  const em = $('em').value.trim();
+  if (!em) { sayLogin('Type your email first, then press “Forgot password?”.'); return; }
+  try { await postJson(AUTH + 'sendOobCode?key=' + API_KEY, { requestType: 'PASSWORD_RESET', email: em }); sayLogin('Password reset email sent. Check your inbox (and spam).', true); }
+  catch (e) { sayLogin(e.message || 'Could not send the email.'); }
+}
+function deleteAccount(uid) {
+  const s = sessions.find((x) => x.uid === uid && !x.guest); if (!s) return;
+  tapTwice('del' + uid, async () => {
+    try {
+      if (REP.on && REP.sess === s) stopReport();
+      for (const p of ['devices/', 'trails/', 'watching/']) { try { await dbReq('DELETE', p + uid, s); } catch (e) { } }
+      try {                                                    // the rules allow removing "who can see me" one by one (not the whole folder at once)
+        const g = (await dbGet('grants/' + uid, s, '&shallow=true')) || {};
+        for (const k of Object.keys(g)) { try { await dbReq('DELETE', 'grants/' + uid + '/' + k, s); } catch (e) { } }
+      } catch (e) { }
+      await postJson(AUTH + 'delete?key=' + API_KEY, { idToken: await tokenOf(s) });
+      dropSession(s); sayLogin('Account deleted.', true);
+    } catch (e) { sayLogin('Could not delete the account (' + (e.message || 'error') + ').'); }
+  });
+}
+
+// ---- my phones: remove one, stop watching someone
+function removeDevice(key) {
+  const m = models.get(key); if (!m || !m.own) return;
+  tapTwice('rm' + key, async () => {
+    try {
+      await dbReq('DELETE', 'devices/' + m.ouid + '/' + m.id, m.sess);
+      try { await dbReq('DELETE', 'trails/' + m.ouid + '/' + m.id, m.sess); } catch (e) { }
+      if (REP.on && m.id === webDeviceId()) stopReport();
+      models.delete(key); removeMarker(key); listSig = ''; renderList();
+    } catch (e) { sayLogin('Could not remove the phone (' + (e.message || 'error') + ').'); }
+  });
+}
+function stopWatching(ouid) {
+  const o = owners.get(ouid); if (!o || o.own) return;
+  tapTwice('sw' + ouid, async () => {
+    const s = o.sess;
+    try { await dbReq('DELETE', 'grants/' + ouid + '/' + s.uid, s); } catch (e) { }
+    try { await dbReq('DELETE', 'watching/' + s.uid + '/' + ouid, s); } catch (e) { }
+    for (const k of Array.from(models.keys())) if (k.indexOf(ouid + '/') === 0) { models.delete(k); removeMarker(k); }
+    owners.delete(ouid); listSig = ''; renderList();
+  });
+}
+
+// ---- invite codes + who can see my phones
+const INV = {}, VIEW = {};                        // by account uid
+async function makeInvite() {
+  const s = pickReal('invsel'); if (!s) { $('invbox').innerHTML = '<div class="err">Sign in with an account first.</div>'; return; }
+  const code = newCode(), exp = Date.now() + 86400000 - 60000;
+  try { await dbReq('PUT', 'invites/' + code, s, { owner: s.uid, email: s.email, exp: exp }); INV[s.uid] = { code: code, exp: exp }; renderViewers(); }
+  catch (e) { $('invbox').innerHTML = '<div class="err">Could not create a code (' + esc(e.message) + ').</div>'; }
+}
+function inviteText(c) { return 'Join my phones on BD Grid Map. Code: ' + c + ' (valid 24 hours). In the app: Settings > Live share & My devices > Shared with me. Or on the website, under “Join with a code”: ' + location.href.replace(/[?#].*$/, '') + '?code=' + c; }
+function copyInvite() { const s = pickReal('invsel'), i = s && INV[s.uid]; if (!i) return; try { navigator.clipboard.writeText(inviteText(i.code)); $('invbox').insertAdjacentHTML('beforeend', '<div class="ok">Copied.</div>'); } catch (e) { } }
+function shareInvite() { const s = pickReal('invsel'), i = s && INV[s.uid]; if (!i) return; if (navigator.share) navigator.share({ text: inviteText(i.code) }).catch(() => { }); else copyInvite(); }
+async function loadViewers() {
+  const s = pickReal('invsel'); if (!s) { renderViewers(); return; }
+  try {
+    const g = (await dbGet('grants/' + s.uid, s)) || {};
+    VIEW[s.uid] = Object.keys(g).map((k) => Object.assign({ uid: k }, g[k]));
+  } catch (e) { VIEW[s.uid] = null; }
+  renderViewers();
+}
+function renderViewers() {
+  const s = pickReal('invsel'), box = $('invbox'), list = $('viewers'); if (!box || !list) return;
+  if (!s) { box.innerHTML = ''; list.innerHTML = '<div class="muted">Sign in with an account to manage this.</div>'; return; }
+  const i = INV[s.uid];
+  box.innerHTML = i && i.exp > Date.now() ? '<div class="code">' + esc(i.code) + '</div><div class="muted">Valid until ' + esc(new Date(i.exp).toLocaleString()) + ' · for ' + esc(s.email) + '</div>' +
+    '<div class="row" style="margin-top:6px"><button class="small" onclick="shareInvite()">Send code</button><button class="small" onclick="copyInvite()">Copy</button></div>' : '';
+  const v = VIEW[s.uid];
+  if (v === undefined) { list.innerHTML = '<div class="muted">Loading…</div>'; return; }
+  if (v === null) { list.innerHTML = '<div class="err">Could not load the list.</div>'; return; }
+  list.innerHTML = v.length ? v.map((x) => '<div class="card row"><div style="flex:3;min-width:0"><b>' + esc(x.email || 'Someone') + '</b><div class="muted">since ' + esc(new Date(x.t || 0).toLocaleDateString()) + '</div></div>' +
+    '<button class="small btn-danger" style="flex:none" onclick="removeViewer(\'' + esc(x.uid) + '\')">' + (isArmed('v' + x.uid) ? 'Tap again' : 'Remove') + '</button></div>').join('') : '<div class="muted">Nobody yet.</div>';
+}
+function removeViewer(vuid) {
+  const s = pickReal('invsel'); if (!s) return;
+  tapTwice('v' + vuid, async () => { try { await dbReq('DELETE', 'grants/' + s.uid + '/' + vuid, s); } catch (e) { } await loadViewers(); });
+}
+
+// ---- this browser as a tracker (needs the page to stay open)
+const GEO = { id: null, last: null, err: '', wake: null };
+const SHARE = { on: false, token: '', exp: 0, sess: null, name: '', lastUp: 0, busy: false, err: '' };
+const REP = { on: false, sess: null, name: '', lastUp: 0, busy: false, lt: null, ltT: 0, cleaned: '', err: '' };
+function webDeviceId() { let id = ''; try { id = localStorage.getItem('bdgrid_web_devid') || ''; } catch (e) { } if (!id) { id = 'w' + newToken(8); try { localStorage.setItem('bdgrid_web_devid', id); } catch (e) { } } return id; }
+function startGeo() {
+  if (GEO.id != null) return true;
+  if (!navigator.geolocation) { GEO.err = 'This browser cannot give a location.'; return false; }
+  GEO.id = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { GEO.wake = w; }, () => { }); } catch (e) { }
+  return true;
+}
+function stopGeoIfIdle() {
+  if (SHARE.on || REP.on || GEO.id == null) return;
+  navigator.geolocation.clearWatch(GEO.id); GEO.id = null; GEO.last = null;
+  try { if (GEO.wake) GEO.wake.release(); } catch (e) { } GEO.wake = null;
+}
+function onPos(p) {
+  GEO.err = ''; const c = p.coords;
+  GEO.last = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, spd: c.speed, brg: c.heading, t: p.timestamp || Date.now() };
+  pushShare(); pushReport(); updateBoxes();
+}
+function onPosErr(e) { GEO.err = e && e.code === 1 ? 'Location is blocked. Allow location for this site in the browser settings, then start again.' : 'No position yet - waiting for the GPS / network location…'; updateBoxes(); }
+function shareLink() { return location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'view.html?s=' + SHARE.token; }
+
+function startSharing() {
+  if (SHARE.on) return;
+  tapTwice('share', async () => {
+    const mins = +$('sh-mins').value || 60;
+    try {
+      SHARE.sess = await guestSession();                       // hidden anonymous session: no account needed
+      SHARE.token = newToken(18); SHARE.name = $('sh-name').value.trim().slice(0, 30);
+      SHARE.exp = Date.now() + Math.min(mins * 60000, 86400000 - 600000);
+      await dbReq('PUT', 'shares/' + SHARE.token, SHARE.sess, { owner: SHARE.sess.uid, name: SHARE.name, t: Date.now(), exp: SHARE.exp });
+      if (!startGeo()) throw new Error(GEO.err);
+      SHARE.on = true; SHARE.lastUp = 0; SHARE.err = ''; pushShare(); updateBoxes();
+    } catch (e) { SHARE.on = false; SHARE.err = e.message || 'Could not start.'; updateBoxes(); }
+  });
+}
+async function pushShare() {
+  if (!SHARE.on || !GEO.last || SHARE.busy) return;
+  const now = Date.now(); if (now > SHARE.exp) { stopSharing(); return; }
+  if (now - SHARE.lastUp < 10000) return;
+  SHARE.busy = true; SHARE.lastUp = now;
+  try {
+    const g = GEO.last, o = { owner: SHARE.sess.uid, name: SHARE.name, lat: r6(g.lat), lon: r6(g.lon), acc: Math.round(g.acc || 0), t: g.t, exp: SHARE.exp };
+    if (g.spd != null && isFinite(g.spd)) o.spd = Math.round(g.spd * 10) / 10;
+    o.brg = (g.brg != null && isFinite(g.brg)) ? Math.round(g.brg) : -1;
+    await dbReq('PUT', 'shares/' + SHARE.token, SHARE.sess, o); SHARE.err = '';
+  } catch (e) { SHARE.err = 'Upload problem: ' + (e.message || 'error'); }
+  finally { SHARE.busy = false; updateBoxes(); }
+}
+async function stopSharing() {
+  if (!SHARE.on && !SHARE.token) return;
+  const s = SHARE.sess, t = SHARE.token; SHARE.on = false; SHARE.token = ''; updateBoxes(); stopGeoIfIdle();
+  try { if (s && t) await dbReq('DELETE', 'shares/' + t, s); } catch (e) { }
+}
+function copyShare() { try { navigator.clipboard.writeText(shareLink()); showCopied(); } catch (e) { } }
+function sendShare() { const t = (SHARE.name ? SHARE.name + ' is sharing a live location: ' : 'Follow my live location: ') + shareLink(); if (navigator.share) navigator.share({ text: t }).catch(() => { }); else copyShare(); }
+function showCopied() { SHARE.err = ''; $('sh-box').insertAdjacentHTML('beforeend', '<div class="ok">Link copied.</div>'); }
+
+function startReport() {
+  if (REP.on) return;
+  const s = pickReal('repsel'); if (!s) { REP.err = 'Sign in with an account first (see “Accounts”).'; updateBoxes(); return; }
+  tapTwice('rep', () => {
+    REP.sess = s; REP.name = ($('rep-name').value.trim() || 'This browser').slice(0, 30); REP.lastUp = 0; REP.err = '';
+    if (!startGeo()) { REP.err = GEO.err; updateBoxes(); return; }
+    REP.on = true; pushReport(); updateBoxes();
+  });
+}
+async function pushReport() {
+  if (!REP.on || !GEO.last || REP.busy) return;
+  const now = Date.now(); if (now - REP.lastUp < 30000) return;
+  REP.busy = true; REP.lastUp = now;
+  const s = REP.sess, g = GEO.last, id = webDeviceId();
+  try {
+    await dbReq('PUT', 'devices/' + s.uid + '/' + id, s, { name: REP.name, model: 'Web browser', lat: r6(g.lat), lon: r6(g.lon), acc: Math.round(g.acc || 0), t: g.t });
+    if (!REP.lt || meters(REP.lt[0], REP.lt[1], g.lat, g.lon) >= 15 || now - REP.ltT >= 300000) {      // track line: moving = a point every ~30 s, still = every 5 min
+      await dbReq('PUT', 'trails/' + s.uid + '/' + id + '/' + dayKey(g.t) + '/' + g.t, s, { a: r6(g.lat), o: r6(g.lon), t: g.t });
+      REP.lt = [g.lat, g.lon]; REP.ltT = now;
+    }
+    const today = dayKey(now);
+    if (REP.cleaned !== today) {                                                                       // once a day: delete track days older than TRAIL_KEEP_DAYS
+      REP.cleaned = today; const cut = dayKey(now - TRAIL_KEEP_DAYS * 86400000);
+      const days = (await dbGet('trails/' + s.uid + '/' + id, s, '&shallow=true')) || {};
+      for (const d of Object.keys(days)) if (d < cut) await dbReq('DELETE', 'trails/' + s.uid + '/' + id + '/' + d, s);
+    }
+    REP.err = '';
+  } catch (e) { REP.err = 'Upload problem: ' + (e.message || 'error'); }
+  finally { REP.busy = false; updateBoxes(); }
+}
+function stopReport() { REP.on = false; updateBoxes(); stopGeoIfIdle(); }
+
+function updateBoxes() {
+  const sb = $('sh-box'), rb = $('rep-box'), bb = $('bbanner'); if (!sb) return;
+  $('sh-btn').textContent = SHARE.on ? 'Sharing is ON' : (isArmed('share') ? 'Tap again - your location will be uploaded' : 'Start sharing');
+  $('rep-btn').textContent = REP.on ? 'Reporting is ON' : (isArmed('rep') ? 'Tap again - this browser’s location will be uploaded' : 'Report this browser');
+  sb.innerHTML = SHARE.on ? '<div class="muted" style="margin:6px 0 4px">Anyone with this link sees you on a map until ' + esc(new Date(SHARE.exp).toLocaleTimeString()) + ' or until you press Stop. Keep this page open.</div>' +
+    '<input type="text" readonly value="' + esc(shareLink()) + '" onclick="this.select()"><div class="row"><button class="small" onclick="sendShare()">Send link</button><button class="small" onclick="copyShare()">Copy</button><button class="small btn-danger" onclick="stopSharing()">Stop</button></div>' : '';
+  if (SHARE.err) sb.innerHTML += '<div class="err">' + esc(SHARE.err) + '</div>';
+  rb.innerHTML = REP.on ? 'Reporting to <b>' + esc(REP.sess.email) + '</b> as “' + esc(REP.name) + '”. <button class="small btn-danger" onclick="stopReport()">Stop</button>' : '';
+  if (REP.err) rb.innerHTML += '<div class="err">' + esc(REP.err) + '</div>';
+  const waiting = (SHARE.on || REP.on) && !GEO.last;
+  bb.innerHTML = (SHARE.on || REP.on) ? '<div class="banner">● This browser is ' + [SHARE.on ? 'sharing a live link' : '', REP.on ? 'reporting as a phone' : ''].filter(Boolean).join(' and ') + '. Keep this page open.' +
+    (waiting ? '<div>' + esc(GEO.err || 'Waiting for the first position…') + '</div>' : '') + (GEO.err && !waiting ? '<div>' + esc(GEO.err) + '</div>' : '') +
+    '<div>' + (SHARE.on ? '<button class="small btn-danger" onclick="stopSharing()">Stop sharing</button>' : '') + (REP.on ? '<button class="small btn-danger" onclick="stopReport()">Stop reporting</button>' : '') + '</div></div>' : '';
+}
+window.addEventListener('beforeunload', (e) => { if (SHARE.on || REP.on) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(() => { if (!document.hidden && pickReal('invsel')) loadViewers(); }, 15000);
+
+// ---------------------------------------------------------------- start
+if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
+loadSessions(); renderAccounts(); updateBoxes();
+if (sessions.length) { pollAll(); loadViewers(); }
+const REFRESH_MS = 3000;                       // every 3 s, only data inside this page is refreshed (no page reload)
+setInterval(() => { if (!document.hidden && sessions.length) pollAll(); }, REFRESH_MS);
+setInterval(() => { if (models.size) renderList(); }, 30000);
+{ const c = new URLSearchParams(location.search).get('code'); if (c) $('code').value = c; }
+$('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') addAccount(); });
+$('keep').addEventListener('change', saveSessions);
+
+// ---------------------------------------------------------------- map tools: scale, overlays, coordinates, measure, about
+L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 120 }).addTo(map);
+
+const PREF_KEY = 'bdgrid_web_prefs';
+let PREF = { places: false, roads: false, grid: false, coords: true };
+try { Object.assign(PREF, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) { }
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) { } }
+
+const ESRI_REF = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/';
+const OV = {
+  places: L.tileLayer(ESRI_REF + 'World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, zIndex: 5, attribution: 'Esri' }),
+  roads: L.tileLayer(ESRI_REF + 'World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, zIndex: 4, attribution: 'Esri' })
+};
+const gridGroup = L.layerGroup();
+function niceStep(span) { const steps = [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20]; const want = span / 6; for (const s of steps) if (s >= want) return s; return 20; }
+function drawGrid() {
+  gridGroup.clearLayers();
+  if (!PREF.grid) return;
+  const b = map.getBounds(), p = b.pad(0.3), s = niceStep(Math.max(b.getEast() - b.getWest(), b.getNorth() - b.getSouth()));
+  const dec = s < 0.001 ? 4 : s < 0.01 ? 3 : s < 0.1 ? 2 : s < 1 ? 1 : 0;
+  const st = { color: '#fde047', weight: 1, opacity: 0.7, interactive: false };
+  const lab = (ll, cls, txt) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'gl ' + cls, html: '<span>' + txt + '</span>', iconSize: [0, 0] }) }).addTo(gridGroup);
+  let n = 0;
+  for (let i = Math.ceil(p.getWest() / s); i * s <= p.getEast() && n < 60; i++, n++) {
+    const x = i * s; L.polyline([[p.getSouth(), x], [p.getNorth(), x]], st).addTo(gridGroup);
+    if (x >= b.getWest() && x <= b.getEast()) lab([b.getNorth(), x], 'gl-x', x.toFixed(dec) + '°E');
+  }
+  n = 0;
+  for (let j = Math.ceil(p.getSouth() / s); j * s <= p.getNorth() && n < 60; j++, n++) {
+    const y = j * s; L.polyline([[y, p.getWest()], [y, p.getEast()]], st).addTo(gridGroup);
+    if (y >= b.getSouth() && y <= b.getNorth()) lab([y, b.getWest()], 'gl-y', y.toFixed(dec) + '°N');
+  }
+}
+map.on('moveend', drawGrid);
+function applyOverlays() {
+  for (const k of ['places', 'roads']) { if (PREF[k]) { if (!map.hasLayer(OV[k])) OV[k].addTo(map); } else if (map.hasLayer(OV[k])) map.removeLayer(OV[k]); }
+  if (PREF.grid) { if (!map.hasLayer(gridGroup)) gridGroup.addTo(map); } else if (map.hasLayer(gridGroup)) map.removeLayer(gridGroup);
+  drawGrid();
+  $('coords').style.display = PREF.coords ? 'block' : 'none';
+  for (const k of ['places', 'roads', 'grid', 'coords']) $('ov-' + k).checked = !!PREF[k];
+}
+for (const k of ['places', 'roads', 'grid', 'coords']) $('ov-' + k).addEventListener('change', (e) => { PREF[k] = e.target.checked; savePrefs(); applyOverlays(); });
+function toggleLayers() { const p = $('layers'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; }
+
+// coordinates (tap the box to copy)
+let lastLL = null;
+const fmtLL = (ll) => ll.lat.toFixed(6) + ', ' + ll.lng.toFixed(6);
+map.on('mousemove', (e) => { lastLL = e.latlng; $('coords').textContent = fmtLL(e.latlng); });
+map.on('click', (e) => { if (!MS.on) { lastLL = e.latlng; $('coords').textContent = fmtLL(e.latlng); } });
+$('coords').onclick = () => { const t = $('coords').textContent; if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => { $('coords').textContent = 'Copied'; setTimeout(() => { if (lastLL) $('coords').textContent = fmtLL(lastLL); }, 900); }).catch(() => { }); };
+$('coords').textContent = 'Tap the map for coordinates';
+
+// measure
+const MS = { on: false, mode: 'dist', pts: [], layer: L.layerGroup().addTo(map) };
+const RAD = Math.PI / 180, ER = 6371008.8;
+function hav(a, b) { const dLat = (b.lat - a.lat) * RAD, dLon = (b.lng - a.lng) * RAD, h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2; return 2 * ER * Math.asin(Math.sqrt(h)); }
+function ringArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const p1 = p[i], p2 = p[(i + 1) % p.length]; a += (p2.lng - p1.lng) * RAD * (2 + Math.sin(p1.lat * RAD) + Math.sin(p2.lat * RAD)); } return Math.abs(a * ER * ER / 2); }
+const fmtLen = (m) => m < 1000 ? m.toFixed(m < 100 ? 1 : 0) + ' m' : (m / 1000).toFixed(m < 10000 ? 3 : 2) + ' km';
+function fmtArea(a) {
+  const main = a < 1e6 ? Math.round(a).toLocaleString() + ' m²' : (a / 1e6).toFixed(3) + ' km²';
+  return { main: main, sub: (a / 10000).toFixed(a < 1e5 ? 3 : 2) + ' ha · ' + (a / 4046.8564).toFixed(3) + ' acre · ' + (a / 40.468564).toFixed(1) + ' decimal (শতাংশ)' };
+}
+function drawMeasure() {
+  MS.layer.clearLayers();
+  const p = MS.pts, st = { color: '#f472b6', weight: 3 };
+  if (p.length >= 3 && MS.mode === 'area') L.polygon(p, Object.assign({ fillOpacity: 0.2, interactive: false }, st)).addTo(MS.layer);
+  else if (p.length >= 2) L.polyline(p, Object.assign({ interactive: false }, st)).addTo(MS.layer);
+  p.forEach((q, i) => L.circleMarker(q, { radius: i === p.length - 1 ? 7 : 5, color: '#fff', weight: 2, fillColor: '#f472b6', fillOpacity: 1, interactive: false }).addTo(MS.layer));
+  let len = 0; for (let i = 1; i < p.length; i++) len += hav(p[i - 1], p[i]);
+  const res = $('m-res'), sub = $('m-sub'); sub.textContent = '';
+  if (!p.length) { res.textContent = '-'; return; }
+  if (MS.mode === 'dist') { res.textContent = p.length < 2 ? 'Add a second point' : fmtLen(len); sub.textContent = p.length + ' points'; }
+  else if (p.length < 3) { res.textContent = 'Add at least 3 points'; }
+  else { const per = len + hav(p[p.length - 1], p[0]), a = fmtArea(ringArea(p)); res.textContent = a.main; sub.innerHTML = esc(a.sub) + '<br>Perimeter ' + fmtLen(per); }
+}
+map.on('click', (e) => { if (!MS.on) return; MS.pts.push(e.latlng); drawMeasure(); });
+function setMeasureMode(m) { MS.mode = m; $('m-dist').classList.toggle('on', m === 'dist'); $('m-area').classList.toggle('on', m === 'area'); drawMeasure(); }
+function measureUndo() { MS.pts.pop(); drawMeasure(); }
+function measureClear() { MS.pts = []; drawMeasure(); }
+function toggleMeasure() {
+  MS.on = !MS.on;
+  $('measure').style.display = MS.on ? 'block' : 'none';
+  map.getContainer().style.cursor = MS.on ? 'crosshair' : '';
+  if (!MS.on) measureClear();
+}
+
+// about
+function showAbout(on) { $('aboutbg').style.display = on ? 'flex' : 'none'; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showAbout(false); });
+
+applyOverlays();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body>
+</html>
