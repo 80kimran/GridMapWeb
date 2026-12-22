@@ -85,7 +85,7 @@
     if (email != null) P[ns + '_email'] = email;
     save();
   }
-  function clearSession(ns) { pdel(ns + '_rt', ns + '_idt', ns + '_idexp', ns + '_uid', ns + '_email'); }
+  function clearSession(ns) { pdel(ns + '_rt', ns + '_idt', ns + '_idexp', ns + '_uid', ns + '_email', ns + '_name', ns + '_mon'); }
 
   function authPost(op, body) {
     return http('POST', AUTH + op + '?key=' + enc(API_KEY), JSON.stringify(body), 'application/json').then(JSON.parse);
@@ -119,15 +119,19 @@
   function nsOf(uid) { return 'u' + uid; }
   function accList() { return String(pget('acc_list', '')).split(',').filter(function (x) { return x; }); }
   function setAccList(l) { pset('acc_list', l.join(',')); }
-  function activeUid() { var l = accList(), a = pget('active_uid', ''); if (l.indexOf(a) >= 0) return a; return l.length ? l[0] : ''; }
+  // "mon" accounts = the e-mail + password of a device I MONITOR (not my own sign-in); used only to read that device
+  function isMon(uid) { return !!pget(nsOf(uid) + '_mon', false); }
+  function ownList() { return accList().filter(function (u) { return !isMon(u); }); }
+  function activeUid() { var l = ownList(), a = pget('active_uid', ''); if (l.indexOf(a) >= 0) return a; return l.length ? l[0] : ''; }
   function emailOf(uid) { return uid ? pget(nsOf(uid) + '_email', '') : ''; }
   function needActive() { var a = activeUid(); if (!a) throw new UserEx('Please sign in first.'); return a; }
 
   function removeAccount(uid) {
+    var reps = repList().filter(function (x) { return x !== uid; });
     var l = accList().filter(function (x) { return x !== uid; });
     setAccList(l);
+    setRepList(reps);
     clearSession(nsOf(uid));
-    if (uid === pget('rep_uid', '')) { P.dev_on = false; delete P.rep_uid; }
     if (uid === pget('active_uid', '')) P.active_uid = l.length ? l[0] : '';
     save();
   }
@@ -137,11 +141,12 @@
       return t;
     });
   }
-  function addAccount(uid, session, email) {
+  function addAccount(uid, session, email, mon) {
     saveSession(nsOf(uid), session, email);
     var l = accList();
     if (l.indexOf(uid) < 0) { l.push(uid); setAccList(l); }
-    pset('active_uid', uid);
+    if (mon) pset(nsOf(uid) + '_mon', true);                         // a monitored device: never becomes "my" account
+    else { pdel(nsOf(uid) + '_mon'); pset('active_uid', uid); }
   }
 
   // ---------------------------------------------------------------- database (Realtime Database REST)
@@ -167,19 +172,19 @@
     var dx = (lo2 - lo1) * 111320.0 * Math.cos(((la1 + la2) / 2) * Math.PI / 180), dy = (la2 - la1) * 110540.0;
     return Math.sqrt(dx * dx + dy * dy);
   }
-  var lastTrailLat = 0, lastTrailLon = 0, lastTrailT = 0, lastCleanDay = '';
+  var lastTrailLat = 0, lastTrailLon = 0, lastTrailT = 0, lastCleanDay = {}, lastTrailUids = {};
 
+  // standing still = 1 point per 5 minutes; decided ONCE per fix so every account gets the same points
+  function trailDue(lat, lon) { return !(lastTrailT !== 0 && meters(lastTrailLat, lastTrailLon, lat, lon) < 15 && Date.now() - lastTrailT < 300000); }
+  function trailMark(lat, lon) { lastTrailLat = lat; lastTrailLon = lon; lastTrailT = Date.now(); }
   function trailPoint(idt, uid, lat, lon, t) {
-    var now = Date.now();
-    if (lastTrailT !== 0 && meters(lastTrailLat, lastTrailLon, lat, lon) < 15 && now - lastTrailT < 300000) return Promise.resolve();
-    lastTrailLat = lat; lastTrailLon = lon; lastTrailT = now;
     return db('PUT', 'trails/' + uid + '/' + deviceId() + '/' + dayKey(t) + '/' + t, JSON.stringify({ a: r6(lat), o: r6(lon), t: t }), idt);
   }
   function trailCleanup(idt, uid) {
     if (TRAIL_KEEP_DAYS <= 0) return Promise.resolve();
     var today = dayKey(Date.now());
-    if (today === lastCleanDay) return Promise.resolve();
-    lastCleanDay = today;
+    if (lastCleanDay[uid] === today) return Promise.resolve();
+    lastCleanDay[uid] = today;
     var c = new Date(); c.setDate(c.getDate() - TRAIL_KEEP_DAYS);
     var cutoff = dayKey(c.getTime());
     return dbq('GET', 'trails/' + uid + '/' + deviceId(), '&shallow=true', null, idt).then(function (raw) {
@@ -189,10 +194,11 @@
       return Promise.all(jobs);
     });
   }
-  function newCode() {
-    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint8Array(10), s = '';
+  function newCode(len) {
+    len = len || 10;
+    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint8Array(len), s = '';
     crypto.getRandomValues(a);
-    for (var i = 0; i < 10; i++) s += alphabet.charAt(a[i] % alphabet.length);
+    for (var i = 0; i < len; i++) s += alphabet.charAt(a[i] % alphabet.length);
     return s;
   }
 
@@ -218,7 +224,17 @@
   var lastFix = null, lastShareUp = 0, lastDeviceUp = 0, uploading = false;
 
   function isSharing() { return !!pget('share_tok', '') && Date.now() < pget('share_exp', 0); }
-  function isReporting() { var rep = pget('rep_uid', ''); return !!pget('dev_on', false) && !!rep && accList().indexOf(rep) >= 0; }
+  // The accounts this browser reports to: one phone / browser can report to SEVERAL accounts at the same time.
+  function repList() {
+    var accs = accList(), out = [];
+    String(pget('rep_uids', '')).split(',').forEach(function (x) { if (x && accs.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x); });
+    var old = pget('rep_uid', '');                       // saved by an older version: one account
+    if (!out.length && pget('dev_on', false) && old && accs.indexOf(old) >= 0) out.push(old);
+    return out;
+  }
+  function setRepList(l) { P.rep_uids = l.join(','); P.dev_on = l.length > 0; delete P.rep_uid; save(); }
+  function isSelf() { return !!pget('self_on', false); }
+  function isReporting() { return repList().length > 0 || isSelf(); }
 
   function onFix(lat, lon, acc, speed, bearing, fixTime) {
     try {
@@ -253,15 +269,21 @@
       if (doDev) {
         lastDeviceUp = Date.now();
         job = job.then(function () {
-          var uid = pget('rep_uid', '');
-          if (!uid) return;
-          return idToken(nsOf(uid)).then(function (idt) {
-            if (!idt) return;
-            var o = { name: pget('dev_name', defaultName()), model: defaultName(), lat: r6(lat), lon: r6(lon), acc: Math.round(acc), t: fixTime, bat: batteryPct };
-            return db('PUT', 'devices/' + uid + '/' + deviceId(), JSON.stringify(o), idt)
-              .then(function () { return trailPoint(idt, uid, lat, lon, fixTime); })
-              .then(function () { return trailCleanup(idt, uid); });
-          });
+          var due = trailDue(lat, lon), targets = repList().map(function (u) { return { uid: u, self: false }; });
+          if (isSelf() && pget('s_uid', '')) targets.push({ uid: pget('s_uid', ''), self: true });      // this browser's own identity (tracked phone, no account)
+          if (due) lastTrailUids = {};
+          return targets.reduce(function (chain, tg) {
+            var uid = tg.uid;
+            return chain.then(function () {
+              return (tg.self ? shareToken() : idToken(nsOf(uid))).then(function (idt) {
+                if (!idt) return;
+                var o = { name: tg.self ? pget('self_name', defaultName()) : pget('dev_name', defaultName()), model: defaultName(), lat: r6(lat), lon: r6(lon), acc: Math.round(acc), t: fixTime, bat: batteryPct };
+                return db('PUT', 'devices/' + uid + '/' + deviceId(), JSON.stringify(o), idt)
+                  .then(function () { if (due || !lastTrailUids[uid]) return trailPoint(idt, uid, lat, lon, fixTime).then(function () { lastTrailUids[uid] = true; }); })
+                  .then(function () { return trailCleanup(idt, uid); });
+              }).catch(function () { });                     // one account failing must not stop the others
+            });
+          }, Promise.resolve()).then(function () { if (due) trailMark(lat, lon); });
         }).catch(function () { });
       }
       job.then(function () { uploading = false; }, function () { uploading = false; });
@@ -286,7 +308,18 @@
   setInterval(wakeUpdate, 20000);
 
   // ---------------------------------------------------------------- share start / stop
-  function viewerBase() { return location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'view.html'; }
+  function siteUrl() { return location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, ''); }
+  function viewerBase() { return siteUrl() + 'view.html'; }
+
+  var expiryTimer = null;
+  function scheduleExpiry() {                     // the link removes itself when its time is reached (server record deleted)
+    clearTimeout(expiryTimer);
+    if (!pget('share_tok', '')) return;
+    expiryTimer = setTimeout(function () {
+      if (pget('share_tok', '') && Date.now() >= pget('share_exp', 0)) stopShare(function () { deliver('stopshare', true, stateSafe()); });
+      else scheduleExpiry();
+    }, Math.max(0, pget('share_exp', 0) - Date.now()) + 500);
+  }
 
   function startShare(name, minutes) {
     var ms = Math.max(1, Math.min(minutes, MAX_SHARE_MS / 60000)) * 60000;
@@ -296,7 +329,7 @@
       var o = { owner: pget('s_uid', ''), name: nm, t: Date.now(), exp: exp };
       return db('PUT', 'shares/' + tok, JSON.stringify(o), idt).then(function () {
         P.share_tok = tok; P.share_exp = exp; P.share_name = nm; save();
-        kick(); wakeUpdate();
+        scheduleExpiry(); kick(); wakeUpdate();
         return stateJson();
       });
     });
@@ -304,21 +337,25 @@
   function stopShare(cb) {
     var tok = pget('share_tok', '');
     pdel('share_tok', 'share_exp', 'share_name');
-    wakeUpdate();
+    scheduleExpiry(); wakeUpdate();
     if (!tok) { if (cb) cb(true, stateSafe()); return; }
     shareToken().then(function (idt) { return db('DELETE', 'shares/' + tok, null, idt); }).catch(function () { }).then(function () { if (cb) cb(true, stateSafe()); });
   }
 
   // ---------------------------------------------------------------- state for the page
   function stateJson() {
-    var act = activeUid(), rep = pget('rep_uid', ''), accs = accList().map(function (uid) {
-      return { uid: uid, email: emailOf(uid), active: uid === act, rep: isReporting() && uid === rep };
+    var act = activeUid(), reps = repList(), accs = accList().map(function (uid) {
+      return { uid: uid, email: emailOf(uid), name: pget(nsOf(uid) + '_name', ''), mon: isMon(uid), active: uid === act, rep: reps.indexOf(uid) >= 0 };
     });
     var o = {
-      configured: true, accounts: accs, activeUid: act, signedIn: !!act, email: emailOf(act),
-      repEmail: isReporting() ? emailOf(rep) : '', deviceId: deviceId(), deviceName: pget('dev_name', defaultName()),
-      devOn: isReporting(), sharing: isSharing()
+      configured: true, accounts: accs, activeUid: act, signedIn: accList().length > 0, email: emailOf(act),
+      repEmail: reps.map(emailOf).join(', '), deviceId: deviceId(), deviceName: pget('dev_name', defaultName()),
+      devOn: reps.length > 0, sharing: isSharing(),
+      selfOn: isSelf(), selfName: pget('self_name', defaultName()), siteUrl: siteUrl()
     };
+    if (pget('pend_email', '') && pget('p_rt', '')) o.pending = { email: pget('pend_email', ''), name: pget('pend_name', '') };
+    o.signupDone = pget('signup_done', '');
+    if (isSelf() && pget('self_code_exp', 0) > Date.now()) { o.selfCode = pget('self_code', ''); o.selfCodeExp = pget('self_code_exp', 0); }
     if (o.sharing) {
       o.shareExp = pget('share_exp', 0); o.shareName = pget('share_name', '');
       o.shareUrl = viewerBase() + '?s=' + pget('share_tok', '');
@@ -338,16 +375,122 @@
     });
   }
 
+  // pairing code of a tracked phone: 8 characters, valid 10 minutes; whoever types it becomes a monitor of this phone
+  function createPairingCode() {
+    return shareToken().then(function (idt) {
+      var uid = pget('s_uid', ''), old = pget('self_code', '');
+      var del = old ? db('DELETE', 'invites/' + old, null, idt).catch(function () { }) : Promise.resolve();
+      return del.then(function () {
+        var code = newCode(8), exp = Date.now() + 10 * 60000;
+        return db('PUT', 'invites/' + code, JSON.stringify({ owner: uid, email: pget('self_name', defaultName()), exp: exp }), idt)
+          .then(function () { P.self_code = code; P.self_code_exp = exp; save(); });
+      });
+    });
+  }
+
+  function joinWithCode(me, rawCode) {
+    var c = String(rawCode || '').trim().toUpperCase().replace(/ /g, '').replace(/-/g, '');
+    if (c.length < 6 || !/^[A-Z0-9]+$/.test(c)) throw new UserEx('Please type the code you were given.');
+    return tokenFor(me).then(function (idt) {
+      return db('GET', 'invites/' + c, null, idt).then(function (raw) {
+        if (!raw || raw.trim() === 'null') throw new UserEx('Code not found or expired.');
+        var inv = JSON.parse(raw), now = Date.now();
+        if ((inv.exp || 0) < now) throw new UserEx('This code has expired. Ask for a new one.');
+        var owner = inv.owner || '';
+        if (!owner || owner === me) throw new UserEx('That is your own code.');
+        var label = emailOf(me) || ('Code monitor - ' + defaultName());
+        return db('PUT', 'grants/' + owner + '/' + me, JSON.stringify({ t: now, email: label, code: c }), idt)
+          .then(function () { return db('PUT', 'watching/' + me + '/' + owner, JSON.stringify({ t: now, email: inv.email || '' }), idt); })
+          .then(function () { return 'Added. You can now see ' + (inv.email || 'this phone') + '.'; });
+      });
+    });
+  }
+
   function execOp(op, a) {
     switch (op) {
       case 'startshare':
         return startShare(a.name || '', a.minutes || 60);
 
-      case 'signup':
-      case 'signin': {
+      case 'signup': {                     // (older versions) plain sign-up without verification
+        var em0 = (a.email || '').trim();
+        return authPost('signUp', { email: em0, password: a.pw || '', returnSecureToken: true })
+          .then(function (r) { addAccount(r.localId, r, r.email || em0); return stateJson(); });
+      }
+      case 'register': {                   // sign up: first name, last name, email, password -> a verification link is e-mailed
+        var fn = (a.first || '').trim(), ln = (a.last || '').trim(), rem = (a.email || '').trim(), rpw = a.pw || '';
+        if (!fn || !ln) throw new UserEx('Please type your first name and last name.');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rem)) throw new UserEx('Please type a valid email address.');
+        if (rpw.length < 6) throw new UserEx('Password must be at least 6 characters.');
+        var full = fn + ' ' + ln;
+        return authPost('signUp', { email: rem, password: rpw, returnSecureToken: true }).then(function (r) {
+          return authPost('update', { idToken: r.idToken, displayName: full, returnSecureToken: true })
+            .then(function (r2) { return r2.idToken ? r2 : r; }, function () { return r; });
+        }).then(function (r) {
+          saveSession('p', r, rem);                     // "p" = the sign-up that waits for the e-mail to be confirmed
+          P.pend_email = rem; P.pend_name = full; delete P.signup_done; save();
+          return authPost('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: r.idToken }).then(function () { return stateJson(); }, function (e) {
+            throw new UserEx('Account created, but the verification email could not be sent: ' + friendly(e) + ' Press Resend link.');
+          });
+        });
+      }
+      case 'monitoremail': {                // e-mail + password OF THE DEVICE I WANT TO MONITOR (not my own sign-in)
+        var mem = (a.email || '').trim(), mpw = a.pw || '';
+        if (!mem || !mpw) throw new UserEx('Please type the email and the password of the device you want to monitor.');
+        return authPost('signInWithPassword', { email: mem, password: mpw, returnSecureToken: true }).then(function (r) {
+          var muid = r.localId;
+          if (accList().indexOf(muid) >= 0) throw new UserEx(isMon(muid) ? 'This device is already in your monitoring list.' : 'That is your own account, not another device.');
+          addAccount(muid, r, r.email || mem, true);
+          return db('GET', 'devices/' + muid, null, r.idToken).then(function (raw) {
+            var n = mapToArray(raw, 'id').length;
+            return JSON.stringify({ msg: 'Added ' + mem + ': ' + (n === 0 ? 'no device has reported yet.' : n + (n === 1 ? ' device.' : ' devices.')), uid: muid });
+          });
+        });
+      }
+      case 'updateprofile': {              // edit profile (pen): the name is kept in the sign-in account
+        var pu = a.uid || needActive(), pnm = (a.name || '').trim();
+        if (accList().indexOf(pu) < 0) throw new UserEx('Unknown account.');
+        if (!pnm || pnm.length > 60) throw new UserEx('Please type your first name and last name.');
+        return tokenFor(pu).then(function (idt) { return authPost('update', { idToken: idt, displayName: pnm, returnSecureToken: true }); })
+          .then(function (r) { saveSession(nsOf(pu), r, emailOf(pu)); P[nsOf(pu) + '_name'] = pnm; save(); return stateJson(); });
+      }
+      case 'resendverify':
+        return idToken('p').then(function (idt) {
+          if (!idt) throw new UserEx('Please sign in again to get a new verification link.');
+          return authPost('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: idt });
+        }).then(function () { return 'A new verification link was sent. Check your inbox (and spam).'; });
+      case 'confirmverify':                // "Confirm sign up": is the e-mail address verified now?
+        return idToken('p').then(function (idt) {
+          if (!idt) throw new UserEx('Please sign in again.');
+          return authPost('lookup', { idToken: idt });
+        }).then(function (lu) {
+          var u = (lu.users && lu.users[0]) || {};
+          if (!u.emailVerified) throw new UserEx('Not verified yet. Open the email we sent (check spam), tap the link, then press Confirm sign up again.');
+          var pe = pget('pend_email', '');
+          clearSession('p'); delete P.pend_email; delete P.pend_name; P.signup_done = pe; save();
+          return stateJson();
+        });
+      case 'cancelsignup':
+        clearSession('p'); delete P.pend_email; delete P.pend_name; save();
+        return stateJson();
+      case 'signin': {                     // only a VERIFIED e-mail can sign in
         var em = (a.email || '').trim();
-        return authPost(op === 'signup' ? 'signUp' : 'signInWithPassword', { email: em, password: a.pw || '', returnSecureToken: true })
-          .then(function (r) { addAccount(r.localId, r, r.email || em); return stateJson(); });
+        if (!em) throw new UserEx('Please type your email.');
+        return authPost('signInWithPassword', { email: em, password: a.pw || '', returnSecureToken: true }).then(function (r) {
+          return authPost('lookup', { idToken: r.idToken }).then(function (lu) {
+            var u = (lu.users && lu.users[0]) || {};
+            if (!u.emailVerified) {
+              saveSession('p', r, em); P.pend_email = em; P.pend_name = u.displayName || ''; save();
+              throw new UserEx('Please verify your email first. We sent you a link - open it (check spam), then press Confirm sign up below.');
+            }
+            addAccount(r.localId, r, r.email || em);
+            P[nsOf(r.localId) + '_name'] = u.displayName || ''; delete P.signup_done;
+            var rr = repList(); if (rr.indexOf(r.localId) < 0) { rr.push(r.localId); setRepList(rr); }       // signed in on this phone = findable with this email + password (like Find Hub)
+            kick(); wakeUpdate();
+            if (em.toLowerCase() === String(pget('pend_email', '')).toLowerCase()) { clearSession('p'); delete P.pend_email; delete P.pend_name; }
+            save();
+            return stateJson();
+          });
+        });
       }
       case 'reset':
         return authPost('sendOobCode', { requestType: 'PASSWORD_RESET', email: (a.email || '').trim() })
@@ -363,7 +506,7 @@
         var u = a.uid || activeUid();
         if (accList().indexOf(u) < 0) return stateJson();
         var step = Promise.resolve();
-        if (u === pget('rep_uid', '')) step = tokenFor(u).then(function (idt) { return db('DELETE', 'devices/' + u + '/' + deviceId(), null, idt); }).catch(function () { });
+        if (repList().indexOf(u) >= 0) step = tokenFor(u).then(function (idt) { return db('DELETE', 'devices/' + u + '/' + deviceId(), null, idt); }).catch(function () { });
         return step.then(function () { removeAccount(u); wakeUpdate(); return stateJson(); });
       }
       case 'delete': {
@@ -384,26 +527,29 @@
             .then(function () { removeAccount(du); wakeUpdate(); return stateJson(); });
         });
       }
-      case 'setdevice': {
-        var act = needActive(), nm = (a.name || '').trim(), on = !!a.on, old = pget('rep_uid', '');
+      case 'setdevice': {                  // "Report this phone" on / off for ONE account (uid) or for ALL ("*"); the others stay as they are
+        var nm = (a.name || '').trim(), on = !!a.on, target = a.uid || '', accs0 = ownList(), reps = repList(), targets = [];
+        if (target === '*') targets = accs0.slice(); else targets = [target || needActive()];
+        targets.forEach(function (t) { if (accs0.indexOf(t) < 0) throw new UserEx('Unknown account.'); });
         P.dev_name = nm || defaultName();
-        var mv = Promise.resolve();
-        if (on) {
-          if (old && old !== act && accList().indexOf(old) >= 0) mv = tokenFor(old).then(function (idt) { return db('DELETE', 'devices/' + old + '/' + deviceId(), null, idt); }).catch(function () { });
-          return mv.then(function () { P.rep_uid = act; P.dev_on = true; save(); kick(); wakeUpdate(); return stateJson(); });
-        }
-        P.dev_on = false; save(); wakeUpdate();
+        if (on) targets.forEach(function (t) { if (reps.indexOf(t) < 0) reps.push(t); });
+        else reps = reps.filter(function (x) { return targets.indexOf(x) < 0; });
+        setRepList(reps);
+        if (on) kick();
+        wakeUpdate();
         return stateJson();
       }
       case 'devices': {
         var accs = accList();
         return Promise.all(accs.map(function (uid) {
-          return devicesOf(uid, uid, true).then(function (devs) { return { owner: uid, via: uid, own: true, email: emailOf(uid), devices: devs }; });
+          var mon = isMon(uid);
+          return devicesOf(uid, uid, !mon).then(function (devs) { return { owner: uid, via: uid, own: !mon, mon: mon, email: emailOf(uid), devices: devs }; })
+            .catch(function (e) { return { owner: uid, via: uid, own: !mon, mon: mon, email: emailOf(uid), devices: [], err: friendly(e) }; });   // show the other accounts anyway
         })).then(function (g) { return JSON.stringify(g); });
       }
       case 'shared': {
         var seen = accList().slice(), out = [];
-        return accList().reduce(function (chain, me) {
+        return ownList().reduce(function (chain, me) {
           return chain.then(function () {
             return tokenFor(me).then(function (idt) {
               return db('GET', 'watching/' + me, null, idt).then(function (raw) {
@@ -449,20 +595,9 @@
         return tokenFor(ra).then(function (idt) { return db('DELETE', 'grants/' + ra + '/' + (a.uid || 'x'), null, idt); }).then(function () { return 'ok'; });
       }
       case 'join': {
-        var me = needActive(), c = String(a.code || '').trim().toUpperCase().replace(/ /g, '').replace(/-/g, '');
-        if (c.length < 6 || !/^[A-Z0-9]+$/.test(c)) throw new UserEx('Please type the code you were given.');
-        return tokenFor(me).then(function (idt) {
-          return db('GET', 'invites/' + c, null, idt).then(function (raw) {
-            if (!raw || raw.trim() === 'null') throw new UserEx('Code not found or expired.');
-            var inv = JSON.parse(raw), now = Date.now();
-            if ((inv.exp || 0) < now) throw new UserEx('This code has expired. Ask for a new one.');
-            var owner = inv.owner || '';
-            if (!owner || owner === me) throw new UserEx('That is your own code.');
-            return db('PUT', 'grants/' + owner + '/' + me, JSON.stringify({ t: now, email: emailOf(me), code: c }), idt)
-              .then(function () { return db('PUT', 'watching/' + me + '/' + owner, JSON.stringify({ t: now, email: inv.email || '' }), idt); })
-              .then(function () { return 'Joined. You can now see the phones of ' + (inv.email || 'this account') + '.'; });
-          });
-        });
+        var jw = a.uid || needActive();
+        if (accList().indexOf(jw) < 0) throw new UserEx('Unknown account.');
+        return joinWithCode(jw, a.code);
       }
       case 'leave': {
         var lme = a.via || activeUid(), owner2 = a.owner || 'x';
@@ -488,6 +623,73 @@
           pts.sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
           return JSON.stringify(pts.map(function (o) { return { a: o.a, o: o.o, t: o.t }; }));
         });
+      }
+      case 'alldays': {                    // days with a saved track for ANY of the phones: { "yyyymmdd": [deviceIds] }
+        var devs = a.devs;
+        if (!devs) throw new UserEx('Missing phones.');
+        var out = {};
+        return Promise.all(devs.map(function (d) {
+          return tokenFor(d.via).then(function (idt) { return dbq('GET', 'trails/' + d.owner + '/' + d.dev, '&shallow=true', null, idt); }).then(function (raw) {
+            if (!raw || raw.trim() === 'null') return;
+            Object.keys(JSON.parse(raw)).forEach(function (day) { (out[day] = out[day] || []).push(d.dev); });
+          }).catch(function () { });       // a phone I cannot read is skipped, the others still show
+        })).then(function () { return JSON.stringify(out); });
+      }
+      case 'alltrail': {                   // all points of one day for several phones: [ { dev, pts:[{a,o,t}] } ]
+        if (!a.devs || !/^[0-9]{8}$/.test(a.day || '')) throw new UserEx('Missing phones or day.');
+        return Promise.all(a.devs.map(function (d) {
+          return tokenFor(d.via).then(function (idt) { return db('GET', 'trails/' + d.owner + '/' + d.dev + '/' + a.day, null, idt); }).then(function (raw) {
+            var pts = mapToArray(raw, 'k');
+            if (!pts.length) return null;
+            pts.sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
+            return { dev: d.dev, pts: pts.map(function (o) { return { a: o.a, o: o.o, t: o.t }; }) };
+          }).catch(function () { return null; });
+        })).then(function (r) { return JSON.stringify(r.filter(function (x) { return x; })); });
+      }
+      case 'joincode': {                   // a monitor enters a code; without an account a hidden anonymous one is made
+        var pre = ownList().length ? Promise.resolve() : authPost('signUp', { returnSecureToken: true }).then(function (r) { addAccount(r.localId, r, ''); });
+        return pre.then(function () {
+          var who = a.uid || needActive();
+          if (accList().indexOf(who) < 0) throw new UserEx('Unknown account.');
+          return joinWithCode(who, a.code);
+        });
+      }
+      case 'linkemail': {                  // a code-only monitor adds email + password so the access is never lost
+        var lu = a.uid || needActive(), lem = (a.email || '').trim();
+        if (accList().indexOf(lu) < 0) throw new UserEx('Unknown account.');
+        if (!lem) throw new UserEx('Please type your email.');
+        return tokenFor(lu).then(function (idt) { return authPost('update', { idToken: idt, email: lem, password: a.pw || '', returnSecureToken: true }); })
+          .then(function (r) {
+            saveSession(nsOf(lu), r, lem);
+            authPost('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: r.idToken }).catch(function () { });
+            return stateJson();
+          });
+      }
+      case 'selfstart': {                  // THIS browser becomes a tracked phone: only the person holding it can do this
+        var snm = (a.name || '').trim().slice(0, 30);
+        return shareToken().then(function () {
+          P.self_on = true; P.self_name = snm || defaultName(); save();
+          return createPairingCode();
+        }).then(function () { kick(); wakeUpdate(); return stateJson(); });
+      }
+      case 'selfcode': {
+        if (!isSelf()) throw new UserEx('Start sharing on this phone first.');
+        return createPairingCode().then(function () { return stateJson(); });
+      }
+      case 'selfmonitors':
+        return shareToken().then(function (idt) { return db('GET', 'grants/' + (pget('s_uid', '') || 'x'), null, idt); }).then(function (raw) { return JSON.stringify(mapToArray(raw, 'uid')); });
+      case 'selfremove':
+        return shareToken().then(function (idt) { return db('DELETE', 'grants/' + (pget('s_uid', '') || 'x') + '/' + (a.uid || 'x'), null, idt); }).then(function () { return 'ok'; });
+      case 'selfstop': {                   // stop sending; revoke = also remove every monitor and the saved track lines
+        var su = pget('s_uid', ''), scode = pget('self_code', '');
+        P.self_on = false; delete P.self_code; delete P.self_code_exp; save(); wakeUpdate();
+        return shareToken().then(function (idt) {
+          var ig = function (p) { return p.catch(function () { }); };
+          return ig(db('DELETE', 'devices/' + su + '/' + deviceId(), null, idt))
+            .then(function () { return scode ? ig(db('DELETE', 'invites/' + scode, null, idt)) : null; })
+            .then(function () { return a.revoke ? ig(db('DELETE', 'grants/' + su, null, idt)) : null; })
+            .then(function () { return a.revoke ? ig(db('DELETE', 'trails/' + su, null, idt)) : null; });
+        }).then(function () { return stateJson(); });
       }
       default:
         throw new UserEx('Unknown action.');
@@ -522,4 +724,5 @@
     onFix: onFix
   };
   wakeUpdate();
+  scheduleExpiry();
 })();

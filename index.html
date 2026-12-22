@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>BD Grid Map</title>
 <script>
-// A live-location link (?s=TOKEN) from the app or from this website opens the viewer page.
+// A live-location link (?s=TOKEN) opens the viewer page of this same site.
 if (new URLSearchParams(location.search).has('s')) { document.documentElement.style.display = 'none'; location.replace('view.html' + location.search + location.hash); }
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -729,6 +729,22 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
     border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #12203a, var(--bg)); }
   .dr-brand { flex: 1; font-weight: 700; font-size: 1rem; color: var(--text); line-height: 1.2; }
   .dr-brand small { display: block; font-weight: 400; font-size: 0.68rem; color: var(--muted); }
+  .pf-avatar { width: 42px; height: 42px; border-radius: 50%; background: #0ea5e9; color: #04283a; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1.15rem; flex: none; }
+  #pf-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52vw; }
+  .pf-pen { font-size: 1.15rem; }
+  .pf-editbox { padding: 10px 14px 6px; border-bottom: 1px solid var(--border); background: rgba(56,189,248,0.06); }
+  .dr-sec-h.static { cursor: default; }
+  .auth-links { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.82rem; margin: 6px 0 4px; color: var(--muted, #94a3b8); }
+  .auth-links a { color: #7dd3fc; cursor: pointer; text-decoration: underline; }
+  .tiny-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tiny-act button { background: none; border: 1px solid #334155; color: #7dd3fc; font-size: 0.7rem; line-height: 1; padding: 5px 9px; border-radius: 6px; cursor: pointer; }
+  .sw { margin-left: auto; position: relative; width: 46px; height: 26px; flex: none; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
+  .sw i { position: absolute; inset: 0; background: #334155; border-radius: 999px; transition: background .2s; }
+  .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .sw input:checked + i { background: #22c55e; }
+  .sw input:checked + i::after { transform: translateX(20px); }
   .dr-close { width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(148,163,184,0.12); color: var(--text); font-size: 1rem; cursor: pointer; }
   .dr-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 10px calc(28px + env(safe-area-inset-bottom, 0px)); }
   .dr-sec { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
@@ -1038,6 +1054,9 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
   .pe-colors { display: flex; gap: 10px; margin: 2px 0 6px; }
   .pe-colors i { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; box-sizing: border-box; }
   .pe-colors i.on { border-color: #fff; }
+  .live-seg{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:10px;padding:3px;margin:6px 0}
+  .live-seg button{flex:1;border:0;background:transparent;color:inherit;padding:8px;border-radius:8px;font-size:.9rem}
+  .live-seg button.on{background:#38bdf8;color:#04283a;font-weight:700}
 </style>
 </head>
 <body>
@@ -1051,7 +1070,7 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
     </div>
     <button class="tb-star" onclick="plOpenSheet()" aria-label="Saved places" title="Saved places">★</button>
     <span class="badge online" id="net-badge" onclick="showToast(this.textContent)" title="Connection status"></span>
-    <button class="tb-gear" onclick="openSettings()" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+    <button class="tb-gear" onclick="openSettings()" aria-label="Profile and menu" title="Profile and menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg></button>
   </header>
 
   <div id="sb-drop" style="display:none;"></div>
@@ -1195,23 +1214,10 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
             <line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line>
           </svg>
         </button>
-
-        <button class="ctrl-btn" id="btn-measure-mode" title="Ruler" onclick="toggleMeasureMode()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 17L17 3l4 4L7 21z"></path>
-            <line x1="7" y1="13" x2="9" y2="15"></line><line x1="10" y1="10" x2="12" y2="12"></line>
-            <line x1="13" y1="7" x2="15" y2="9"></line>
-          </svg>
-        </button>
+        <span id="btn-measure-mode" hidden></span>
 
         <!-- Image overlay (scanned map / screenshot / photo on top of the map) -->
-        <button class="ctrl-btn" id="btn-overlay" title="Image overlay" onclick="ovTogglePanel()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-            <polyline points="21 15 16 10 5 21"></polyline>
-          </svg>
-        </button>
+        <span id="btn-overlay" hidden></span>
 
         <button class="ctrl-btn" id="btn-mock-gps" title="Mock GPS" onclick="toggleMockGPS()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1543,7 +1549,7 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
       <!-- Ruler results: length + area of the points you tap -->
       <div id="measure-panel" style="display:none;">
         <div class="mp-head">
-          <div class="mp-title"><b>RULER</b><span id="mp-n"></span><button class="mp-fold" id="mp-fold" onclick="measureTogglePanel()" title="Collapse / expand details">▾</button></div>
+          <div class="mp-title"><b>LAND</b><span id="mp-n"></span><button class="mp-fold" id="mp-fold" onclick="measureTogglePanel()" title="Collapse / expand details">▾</button></div>
           <span class="mp-btns">
             <button onclick="measureSmooth()">Smooth</button>
             <button onclick="measureStraight()">Straight</button>
@@ -1759,13 +1765,19 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
     </div>
   </aside>
   <div id="settings-scrim" onclick="closeSettings()"></div>
-  <aside id="settings-panel" aria-label="Settings">
-    <div class="dr-head">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-      <div class="dr-brand">Settings<small>Timeline · Notifications · Backup · Offline maps · Privacy · About</small></div>
-      <button class="dr-close" onclick="closeSettings()" aria-label="Close settings">✕</button>
+  <aside id="settings-panel" aria-label="Profile and menu">
+    <div class="dr-head" id="pf-head">
+      <button class="dr-close" onclick="closeSettings()" aria-label="Close">✕</button>
+      <div class="pf-avatar" id="pf-avatar">👤</div>
+      <div class="dr-brand"><span id="pf-nm">Guest</span><small id="pf-sub">Not signed in</small></div>
+      <button class="dr-close pf-pen" onclick="profEditToggle()" aria-label="Edit profile" title="Edit profile">✎</button>
     </div>
+    <div id="pf-edit" class="pf-editbox" style="display:none;"></div>
     <div class="dr-scroll">
+      <section class="dr-sec" id="sec-signin">
+        <button class="dr-sec-h" onclick="toggleSection('sec-signin')"><span class="ic">🔑</span><span>Sign in</span><span class="chev">›</span></button>
+        <div class="dr-body" id="p-signin"></div>
+      </section>
       <section class="dr-sec" id="sec-hist">
         <button class="dr-sec-h" onclick="toggleSection('sec-hist')"><span class="ic">📈</span><span>Timeline</span><span class="chev">›</span></button>
         <div class="dr-body">
@@ -1814,8 +1826,49 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
 
         </div>
       </section>
+      <section class="dr-sec" id="sec-monitor">
+        <button class="dr-sec-h" onclick="toggleSection('sec-monitor')"><span class="ic">👁️</span><span>Monitor</span><span class="chev">›</span></button>
+        <div class="dr-body" id="p-monitor"></div>
+      </section>
+      <section class="dr-sec" id="sec-live">
+        <button class="dr-sec-h" onclick="toggleSection('sec-live')"><span class="ic">📡</span><span>Live location sharing</span><span class="chev">›</span></button>
+        <div class="dr-body" id="p-live"></div>
+      </section>
+      <div class="dr-sec tgl-row"><div class="dr-sec-h static"><span class="ic">📐</span><span>Land</span><label class="sw" aria-label="Land"><input type="checkbox" id="tg-land" onchange="tglLand(this.checked)"><i></i></label></div></div>
+      <div class="dr-sec tgl-row"><div class="dr-sec-h static"><span class="ic">🖼️</span><span>Overlay</span><label class="sw" aria-label="Overlay"><input type="checkbox" id="tg-overlay" onchange="tglOverlay(this.checked)"><i></i></label></div></div>
+      <section class="dr-sec" id="sec-offline">
+        <button class="dr-sec-h" onclick="toggleSection('sec-offline')"><span class="ic">⬇️</span><span>Offline download</span><span class="chev">›</span></button>
+        <div class="dr-body">
+    <div class="hint" style="margin:0 0 8px 0;">Download map areas to use with no internet. You can keep as many as you like.</div>
+    <div id="off-list"></div>
+    <div class="btn-row" style="grid-template-columns:1fr;">
+      <button class="action" onclick="startAreaSelect()">Select your own map</button>
+    </div>
+    <p id="dl-cache-info" style="font-size:0.72rem; color:#38bdf8; margin:10px 0 6px; font-family:monospace;">Currently cached offline: 0 tiles (0 MB)</p>
+    <div class="btn-row" style="grid-template-columns:1fr;">
+      <button class="action danger-btn" id="btn-purge" onclick="clearOfflineCache()">Clear all offline maps</button>
+    </div>
+        </div>
+      </section>
+      <section class="dr-sec" id="sec-backup">
+        <button class="dr-sec-h" onclick="toggleSection('sec-backup')"><span class="ic">☁️</span><span>Automatic daily backups</span><span class="chev">›</span></button>
+        <div class="dr-body">
+    <div class="sub-title" style="margin-top:4px;">Automatic Daily Backup</div>
+    <div class="hint" id="auto-backup-status">Device storage auto-backup: checking…</div>
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+      <input type="email" id="backup-email" placeholder="your gmail address" autocomplete="off" style="flex:1 1 150px;">
+      <input type="password" id="backup-app-password" placeholder="Gmail App Password (16 chars)" autocomplete="off" style="flex:1 1 150px;">
+    </div>
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <button class="bg-btn" id="btn-auto-email" onclick="toggleAutoEmail()">○ Auto-email daily backup: OFF</button>
+    </div>
+    <div class="hint" id="auto-email-hint">Needs a free Gmail "App Password" (NOT your normal Gmail password) - on your phone/PC go to myaccount.google.com → Security → 2-Step Verification → App passwords, create one, paste the 16 characters above.</div>
+
+
+        </div>
+      </section>
       <section class="dr-sec" id="sec-notif">
-        <button class="dr-sec-h" onclick="toggleSection('sec-notif')"><span class="ic">🔔</span><span>Notifications</span><span class="chev">›</span></button>
+        <button class="dr-sec-h" onclick="toggleSection('sec-notif')"><span class="ic">🔔</span><span>Notification</span><span class="chev">›</span></button>
         <div class="dr-body">
     <div class="hint" style="margin-top:0;">"Movement detected" alert: a short notification each time background tracking sees you moving again. (The silent tracking notification Android requires while tracking is running is not affected.)</div>
     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -1836,41 +1889,6 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
     <div class="hint">Standard and High are for fast phones with 6 GB or more of RAM and a good graphics chip.</div>
         </div>
       </section>
-      <section class="dr-sec" id="sec-backup">
-        <button class="dr-sec-h" onclick="toggleSection('sec-backup')"><span class="ic">☁️</span><span>Automatic Daily Backup</span><span class="chev">›</span></button>
-        <div class="dr-body">
-    <div class="sub-title" style="margin-top:4px;">Automatic Daily Backup</div>
-    <div class="hint" id="auto-backup-status">Device storage auto-backup: checking…</div>
-    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
-      <input type="email" id="backup-email" placeholder="your gmail address" autocomplete="off" style="flex:1 1 150px;">
-      <input type="password" id="backup-app-password" placeholder="Gmail App Password (16 chars)" autocomplete="off" style="flex:1 1 150px;">
-    </div>
-    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-      <button class="bg-btn" id="btn-auto-email" onclick="toggleAutoEmail()">○ Auto-email daily backup: OFF</button>
-    </div>
-    <div class="hint" id="auto-email-hint">Needs a free Gmail "App Password" (NOT your normal Gmail password) - on your phone/PC go to myaccount.google.com → Security → 2-Step Verification → App passwords, create one, paste the 16 characters above.</div>
-
-
-        </div>
-      </section>
-      <section class="dr-sec" id="sec-offline">
-        <button class="dr-sec-h" onclick="toggleSection('sec-offline')"><span class="ic">⬇️</span><span>Offline maps</span><span class="chev">›</span></button>
-        <div class="dr-body">
-    <div class="hint" style="margin:0 0 8px 0;">Download map areas to use with no internet. You can keep as many as you like.</div>
-    <div id="off-list"></div>
-    <div class="btn-row" style="grid-template-columns:1fr;">
-      <button class="action" onclick="startAreaSelect()">Select your own map</button>
-    </div>
-    <p id="dl-cache-info" style="font-size:0.72rem; color:#38bdf8; margin:10px 0 6px; font-family:monospace;">Currently cached offline: 0 tiles (0 MB)</p>
-    <div class="btn-row" style="grid-template-columns:1fr;">
-      <button class="action danger-btn" id="btn-purge" onclick="clearOfflineCache()">Clear all offline maps</button>
-    </div>
-        </div>
-      </section>
-      <section class="dr-sec" id="sec-live">
-        <button class="dr-sec-h" onclick="toggleSection('sec-live')"><span class="ic">📡</span><span>Live share &amp; My devices</span><span class="chev">›</span></button>
-        <div class="dr-body" id="live-body"></div>
-      </section>
       <section class="dr-sec" id="sec-privacy">
         <button class="dr-sec-h" onclick="toggleSection('sec-privacy')"><span class="ic">🔒</span><span>Privacy</span><span class="chev">›</span></button>
         <div class="dr-body">
@@ -1883,6 +1901,7 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
     <div class="hint" id="about-body" style="margin-top:0;">About information will be added here.</div>
         </div>
       </section>
+    
     </div>
   </aside>
   <div id="area-select" style="display:none;">
@@ -1921,7 +1940,7 @@ if (new URLSearchParams(location.search).has('s')) { document.documentElement.st
 
 <div id="live-tl">
   <div style="display:flex;gap:8px;align-items:center"><b id="ltl-title" style="flex:1">Track lines</b><button class="ltl-b" onclick="liveCloseTl()">✕ Close</button></div>
-  <div class="live-sub">Pick a day:</div>
+  <div style="display:flex;gap:8px;align-items:center;margin:2px 0"><span class="live-sub">Date:</span><input type="date" id="ltl-date" style="flex:1;margin:0;padding:6px 8px" onchange="liveTlPickDate(this.value)"><button class="ltl-b" id="ltl-allbtn" style="display:none" onclick="liveOpenTlAll()">All devices</button></div>
   <div id="ltl-days" class="ltl-days"></div>
   <div id="ltl-stats" class="live-sub"></div>
   <div id="ltl-ctl" style="display:none">
@@ -2015,7 +2034,7 @@ let mockInterval = null;
 //  * Browser fallback: points are recorded while the page is open (localStorage).
 // ==========================================
 const NATIVE = (typeof AndroidBridge !== 'undefined' && AndroidBridge !== null);
-const LB = NATIVE ? AndroidBridge : (window.WebLive || null);   // Live share / My devices: the app's service, or live-web.js on the website
+const LB = NATIVE ? AndroidBridge : (window.WebLive || null);   // Live: the app's own service, or live-web.js on the website
 const SEG_GAP_MS = 300000;            // >5 min between points = a new trip/segment
 const TRACK_STORAGE_KEY = 'BD_GR_TrackingHistory_v7';
 const OLD_TRACK_KEY = 'BD_GR_TrackingHistory_v6_2';
@@ -3348,7 +3367,7 @@ function measureCopyAll() {                       // every point, all nine forma
   const n = measurePoints.length;
   if (!n) return;
   const au = document.getElementById('mp-area-unit').value, lu = document.getElementById('mp-len-unit').value;
-  let t = 'RULER - ' + n + ' points' + (measureClosed ? ' (closed)' : '') + '\n';
+  let t = 'LAND - ' + n + ' points' + (measureClosed ? ' (closed)' : '') + '\n';
   if (n >= 3) t += 'Area: ' + fmtN(measureAreaM2() / AREA_UNITS[au]) + ' ' + au + '\n';
   if (n >= 2) t += (measureClosed ? 'Perimeter: ' : 'Length: ') + fmtN(measureLengthM(measureClosed) / LEN_UNITS[lu]) + ' ' + LEN_NAMES[lu] + '\n';
   for (let i = 0; i < n; i++) {
@@ -3537,21 +3556,21 @@ function toggleMeasureMode() {
   isMeasureMode = !isMeasureMode;
   const btn = document.getElementById('btn-measure-mode');
   if (isMeasureMode) {
-    btn.title = 'Ruler (on)';
+    btn.title = 'Land (on)';
     btn.classList.add('active');
     const mpEl = document.getElementById('measure-panel'); if (mpEl) { mpEl.classList.remove('collapsed'); mpEl.scrollTop = 0; }
     const fb = document.getElementById('mp-fold'); if (fb) fb.textContent = '▾';
     measureReset();
     updateMeasurePanel();
     drawMap();
-    setStatus('Ruler mode active: tap the corners on the map; drag points / rings to adjust and bend.');
+    setStatus('Land mode active: tap the corners on the map; drag points / rings to adjust and bend.');
   } else {
-    btn.title = 'Ruler';
+    btn.title = 'Land';
     btn.classList.remove('active');
     measureReset();
     updateMeasurePanel();
     drawMap();
-    setStatus('Ruler mode deactivated.');
+    setStatus('Land mode deactivated.');
   }
 }
 
@@ -4428,10 +4447,12 @@ window.addEventListener('popstate', () => {
 
 // ---------- settings panel (top-right gear) ----------
 let settingsOpen = false;
+function liveClosePanels() { closeSettings(); }
 function openSettings(secId) {
   if (typeof closeMapMenu === 'function') closeMapMenu();
   const wasOpen = settingsOpen;
   settingsOpen = true;
+  try { liveRender(); tglSync(); } catch (e) { }
   if (drawerOpen) closeDrawer();
   if (areaSelOpen) cancelAreaSelect();
   if (!wasOpen) {
@@ -5385,7 +5406,7 @@ function drawMap() {
 
   // Draw the selected day's (or trip's) tracking line from the history
   if (!ovNoMarks) drawHistoryTrack(topLeftWorldX, topLeftWorldY);
-  // Phones of my accounts (each its own colour) + a phone's saved track line, from Settings > Live share & My devices
+  // Phones of my accounts (each its own colour) + a phone's saved track line, from the Profile drawer
   if (!ovNoMarks && typeof drawLiveOverlay === 'function') drawLiveOverlay(topLeftWorldX, topLeftWorldY);
 
   // Draw Ruler / Custom Measure Tool: straight or curved sides, filled area (3+ points), segment lengths, handles
@@ -5780,6 +5801,8 @@ canvas.addEventListener('pointerup', (e) => {
       // polygon crop: this tap added a corner point
     } else if (ovMatchTap(tapX, tapY)) {
       // landmark matching: this tap picked a landmark
+    } else if (liveTapDev(tapX, tapY)) {
+      // a monitored device was tapped: its own timeline opened
     } else if (plTap(tapX, tapY)) {
       // a saved place or the pin was tapped: its card is open now
     } else {
@@ -9215,10 +9238,10 @@ setTimeout(bdStartLocate, 700);
 var LIVE = { st: null, devs: null, shared: null, devT: 0, extraT: 0, devErr: '', extraErr: '', loading: false, armed: '', armTimer: null, msg: '',
   invite: null, viewers: null, addOpen: false, mapOn: false, hidden: {}, colorMap: {},
   f: { name: '', mins: '60', email: '', pw: '', dname: '', code: '' } };
-var LIVEMAP = { devs: [], tracks: [], scrub: null };          // what drawMap() paints for live phones
+var LIVEMAP = { devs: [], tracks: [], scrub: null, scrubs: [] };          // what drawMap() paints for live phones
 // Same 16 colours and same rule as the website, so a phone has the SAME colour in the app and on the web.
 const LIVE_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#eab308', '#6366f1', '#10b981', '#f43f5e', '#0ea5e9', '#d946ef'];
-try { LIVE.mapOn = localStorage.getItem('bdgr_live_map') === '1'; } catch (e) { }
+try { LIVE.mapOn = localStorage.getItem('bdgr_live_map') !== '0'; } catch (e) { }
 
 function liveEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function liveHash(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
@@ -9241,6 +9264,10 @@ function liveLeft(ms) {
 }
 function liveGetState() { try { return JSON.parse(LB.liveState()); } catch (e) { return null; } }
 function liveCall(op, args) { LIVE.msg = ''; LB.liveCall(op, JSON.stringify(args || {})); }
+LIVE.authMode = 'in'; LIVE.tlDate = '';
+LIVE.ign = {}; try { LIVE.ign = JSON.parse(localStorage.getItem('bdgr_live_ign') || '{}') || {}; } catch (e) { }
+LIVE.f.me = ''; LIVE.f.mp = '';
+LIVE.selfMon = null; LIVE.selfT = 0; LIVE.mtab = 'email'; LIVE.ptab = 'up'; LIVE.editOpen = false; LIVE.f.efn = ''; LIVE.f.eln = ''; LIVE.addDev = false; LIVE.profItems = {}; LIVE.f.fn = ''; LIVE.f.ln = ''; LIVE.f.em2 = ''; LIVE.f.pw1 = ''; LIVE.f.pw2 = ''; LIVE.linkUid = ''; LIVE.f.sname = ''; LIVE.f.lem = ''; LIVE.f.lpw = ''; LIVE.f.joinUid = '';
 function liveArm(k) {                      // "tap again to confirm" for actions that upload or delete something
   LIVE.armed = k; clearTimeout(LIVE.armTimer);
   if (k) LIVE.armTimer = setTimeout(() => { LIVE.armed = ''; liveRender(); }, 5000);
@@ -9250,15 +9277,26 @@ function liveDisarm() { LIVE.armed = ''; clearTimeout(LIVE.armTimer); }
 function liveAllDevs() {                   // every phone of every account + shared ones, flat
   const out = [];
   [LIVE.devs, LIVE.shared].forEach((gs) => (gs || []).forEach((g) => (g.devices || []).forEach((d) =>
-    out.push(Object.assign({}, d, { owner: g.owner, via: g.via, own: g.own, ownerEmail: g.email })))));
-  return out;
+    out.push(Object.assign({}, d, { owner: g.owner, via: g.via, own: g.own, mon: !!g.mon, ownerEmail: g.email })))));
+  return out.filter((d) => !LIVE.ign[d.id]);
 }
+function liveSaveIgn() { try { localStorage.setItem('bdgr_live_ign', JSON.stringify(LIVE.ign)); } catch (e) { } }
 function liveFindDev(id) { return liveAllDevs().find((d) => d.id === id); }
+function liveMapDevs() {                    // every phone ONCE (newest position wins), all accounts together
+  const best = {};
+  liveAllDevs().forEach((d) => { const o = best[d.id]; if (!o || (d.t || 0) > (o.t || 0)) best[d.id] = d; });
+  return Object.keys(best).map((k) => best[k]);
+}
+function liveZoomAll() {                    // fit the map to every phone that has a position
+  const pts = liveMapDevs().filter((d) => typeof d.lat === 'number' && typeof d.lon === 'number').map((d) => ({ lat: d.lat, lon: d.lon }));
+  if (!pts.length) { showToast('No phone has sent a position yet.'); return; }
+  fitMapToPoints(pts); drawMap(); liveClosePanels();
+}
 
 // ---------------------------------------------------------------- phones + track lines on the map
 function liveSyncMap() {
   if (!LIVE.mapOn) { if (LIVEMAP.devs.length) { LIVEMAP.devs = []; if (typeof drawMap === 'function') drawMap(); } return; }
-  LIVEMAP.devs = liveAllDevs().filter((d) => typeof d.lat === 'number' && typeof d.lon === 'number' && !LIVE.hidden[d.id])
+  LIVEMAP.devs = liveMapDevs().filter((d) => typeof d.lat === 'number' && typeof d.lon === 'number' && !LIVE.hidden[d.id])
     .map((d) => ({ id: d.id, name: d.name || d.model || 'Phone', lat: d.lat, lon: d.lon, t: d.t || 0, color: liveColor(d.id) }));
   if (typeof drawMap === 'function') drawMap();
 }
@@ -9283,6 +9321,7 @@ function drawLiveOverlay(tx, ty) {
     if (n > 1) dot(sx(pts[n - 1].lon), sy(pts[n - 1].lat), 6, '#ef4444');
   });
   if (LIVEMAP.scrub) { const x = sx(LIVEMAP.scrub.lon), y = sy(LIVEMAP.scrub.lat); ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.stroke(); dot(x, y, 5, '#facc15'); }
+  (LIVEMAP.scrubs || []).forEach((s) => { const x = sx(s.lon), y = sy(s.lat); ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.strokeStyle = s.color; ctx.lineWidth = 3; ctx.stroke(); dot(x, y, 6, s.color); });
   ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   LIVEMAP.devs.forEach((d) => {
     const x = sx(d.lon), y = sy(d.lat), stale = Date.now() - d.t > 600000;
@@ -9302,16 +9341,16 @@ function liveLoginForm(withCancel) {
     (withCancel ? '<button class="map-btn" onclick="LIVE.addOpen=false;liveRender()">Cancel</button>' : '') + '</div>';
 }
 
-function liveRender() {
-  const box = document.getElementById('live-body'); if (!box) return;
-  if (!LB) { box.innerHTML = '<div class="hint" style="margin:0">Live share and My devices are not available here.</div>'; return; }
-  const st = LIVE.st = liveGetState(); if (!st) return;
-  if (!st.configured) { box.innerHTML = '<div class="hint" style="margin:0">Not set up yet. The app owner connects a free Firebase project once (see LIVE_SETUP.txt) and this panel starts working.</div>'; return; }
-  if (!LIVE.f.dname) LIVE.f.dname = st.deviceName || '';
-  const accs = st.accounts || [], active = accs.find((a) => a.active);
-  let h = '<div class="section-title" style="margin-top:0">Share my live location</div>';
+function liveGroupCode(c) { return c && c.length === 8 ? c.slice(0, 4) + ' ' + c.slice(4) : (c || ''); }
+function liveRender() { profRender(); }
+
+function liveMsgHtml() { return LIVE.msg ? '<div class="live-warn live-msg">' + liveEsc(LIVE.msg) + '</div>' : ''; }
+
+// ---- temporary live link (now inside the Profile drawer); it removes itself when its time ends
+function liveLinkHtml(st) {
+  let h = '';
   if (st.sharing) {
-    h += '<div class="hint" style="margin:0 0 6px">Sharing is ON. Anyone with this link can see where you are, on a map.</div>' +
+    h += '<div class="hint" style="margin:0 0 6px">Sharing is ON. Anyone with this link can see where you are, on a map. The link removes itself when the time ends.</div>' +
       '<input type="text" readonly id="live-url" value="' + liveEsc(st.shareUrl) + '" onclick="this.select()">' +
       '<div class="hint" id="live-left" style="margin:0 0 6px"></div>';
     if (!st.tracking) h += '<div class="live-warn">⚠ Background tracking is OFF, so your position is NOT being sent. Turn on Background tracking.</div>';
@@ -9319,52 +9358,272 @@ function liveRender() {
     h += '<div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="action" onclick="liveSendLink()">Send link</button><button class="action" onclick="liveCopyLink()">Copy link</button></div>' +
       '<div class="btn-row" style="grid-template-columns:1fr"><button class="action danger-btn" onclick="liveCall(\'stopshare\')">Stop sharing now</button></div>';
   } else {
-    const opt = (v, t) => '<option value="' + v + '"' + (LIVE.f.mins === String(v) ? ' selected' : '') + '>' + t + '</option>';
-    h += '<div class="hint" style="margin:0 0 6px">Send a link by WhatsApp, SMS… Whoever opens it sees you moving on a map - no app and no account needed. It stops by itself when the time ends, or when you press Stop. While sharing, your position is uploaded to our server about every 10 seconds, and a “Sharing live” notice stays in your notifications.</div>' +
+    const opt = (v, tx) => '<option value="' + v + '"' + (LIVE.f.mins === String(v) ? ' selected' : '') + '>' + tx + '</option>';
+    h += '<div class="hint" style="margin:0 0 6px">Send a link by WhatsApp, SMS… Whoever opens it sees you moving on a map - no app and no account needed. The link is removed automatically when the time ends, or when you press Stop. While sharing, your position is uploaded about every 10 seconds.</div>' +
       '<input type="text" maxlength="30" placeholder="Name shown on the map (optional)" value="' + liveEsc(LIVE.f.name) + '" oninput="LIVE.f.name=this.value">' +
       '<select onchange="LIVE.f.mins=this.value">' + opt(15, '15 minutes') + opt(60, '1 hour') + opt(180, '3 hours') + opt(480, '8 hours') + opt(1440, '24 hours (longest)') + '</select>' +
       '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveStartShare()">' +
-      (LIVE.armed === 'share' ? 'Tap again to start - your location will be uploaded' : 'Start sharing') + '</button></div>';
+      (LIVE.armed === 'share' ? 'Tap again to start - your location will be uploaded' : 'Start sharing a link') + '</button></div>';
   }
+  return h;
+}
 
-  h += '<div class="section-title" style="margin-top:16px">My devices</div>';
-  if (!accs.length) {
-    h += '<div class="hint" style="margin:0 0 6px">Sign in with an email account. Each phone that reports can then be seen on the map, with its track lines, like “Find my device”. You can add several accounts. It works only while a phone has internet and Background tracking is on.</div>' + liveLoginForm(false);
-  } else {
-    h += '<div class="hint" style="margin:0 0 6px">Accounts on this phone. The <b>active</b> account is used for “Report this phone”, invite codes and “who can see”. Phones of ALL accounts are listed below.</div>' +
-      accs.map((a) => '<div class="live-dev" style="' + (a.active ? 'border-color:#38bdf8' : '') + '"><div><b>' + liveEsc(a.email) + '</b>' + (a.active ? '<span class="live-me">active</span>' : '') + (a.rep ? '<span class="live-me" style="background:rgba(34,197,94,.2);color:#86efac">this phone reports here</span>' : '') + '</div>' +
-        '<div class="live-act">' + (a.active ? '' : '<button onclick="liveCall(\'setactive\',{uid:\'' + liveEsc(a.uid) + '\'})">Make active</button>') +
-        '<button onclick="liveSignOut(\'' + liveEsc(a.uid) + '\')">' + (LIVE.armed === 'out' + a.uid ? 'Tap again to sign out' : 'Sign out') + '</button></div></div>').join('') +
-      (LIVE.addOpen ? '<div class="section-title" style="margin-top:10px">Add another account</div>' + liveLoginForm(true)
-        : '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="LIVE.addOpen=true;liveRender()">+ Add another account</button></div>');
-    const repHere = !!(active && active.rep);
-    h += '<input type="text" maxlength="30" placeholder="Name of this phone" value="' + liveEsc(LIVE.f.dname) + '" oninput="LIVE.f.dname=this.value">' +
-      '<div class="btn-row" style="grid-template-columns:1fr"><button class="action' + (repHere ? ' on' : '') + '" onclick="liveToggleDevice()">' +
-      (repHere ? '● Reporting to ' + liveEsc(active.email) + ' - tap to stop' : (LIVE.armed === 'dev' ? 'Tap again - this phone’s location will be uploaded' : '○ Report this phone to ' + liveEsc(active ? active.email : '')) ) + '</button></div>' +
-      (st.devOn && !repHere ? '<div class="hint" style="margin:0 0 6px">Now reporting to ' + liveEsc(st.repEmail) + '. Tapping above moves it to the active account.</div>' : '') +
-      (st.devOn && !st.tracking ? '<div class="live-warn">⚠ Background tracking is OFF, so this phone is not reporting. Turn on Background tracking.</div>' : '') +
-      '<div class="btn-row" style="grid-template-columns:1fr"><button class="action' + (LIVE.mapOn ? ' on' : '') + '" onclick="liveToggleMap()">' + (LIVE.mapOn ? '● Phones are shown on the map - tap to hide' : '○ Show phones on the map') + '</button></div>' +
-      '<div id="live-devs"></div>' +
-      '<div class="section-title" style="margin-top:14px">Share with other people</div>' +
-      '<div class="hint" style="margin:0 0 6px">Let a family member or a team mate see the phones of <b>' + liveEsc(active ? active.email : '') + '</b> - without telling them your password. Create a code, send it; they type it in their own app (or on the website). You can remove anyone at any time.</div>' +
-      (LIVE.invite && LIVE.invite.exp > Date.now() ? '<div class="live-dev"><div class="live-sub">Code (valid until ' + new Date(LIVE.invite.exp).toLocaleString() + ')</div><div style="font-size:1.4rem;font-weight:800;letter-spacing:3px">' + liveEsc(LIVE.invite.code) + '</div><div class="live-act"><button onclick="liveSendCode()">Send code</button></div></div>' : '') +
-      '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveCall(\'invite\')">' + (LIVE.invite && LIVE.invite.exp > Date.now() ? 'Create a new code' : 'Create invite code') + '</button></div>' +
-      '<div class="hint" style="margin:8px 0 4px">People who can see these phones:</div><div id="live-viewers"></div>' +
-      '<div class="section-title" style="margin-top:14px">Shared with me</div>' +
-      '<input type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="14" placeholder="Type a code you were given" value="' + liveEsc(LIVE.f.code) + '" oninput="LIVE.f.code=this.value">' +
-      '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveJoin()">Join with code</button></div>' +
-      '<div id="live-shared"></div>' +
-      '<div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="action" onclick="liveLoadDevs(true);liveLoadExtras()">Refresh</button>' +
-      '<button class="action danger-btn" onclick="liveDeleteAccount()">' + (LIVE.armed === 'del' ? 'Tap again to DELETE' : 'Delete active account') + '</button></div>';
+// ---- Profile drawer: Account (sign up / sign in) + Monitor
+function profSignInForm() {
+  return `<input type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" value="${liveEsc(LIVE.f.email)}" oninput="LIVE.f.email=this.value">
+    <input type="password" autocomplete="current-password" placeholder="Password" value="${liveEsc(LIVE.f.pw)}" oninput="LIVE.f.pw=this.value">
+    <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveAuth('signin')">Sign in</button></div>
+    <div class="auth-links"><a onclick="liveAuth('reset')">Forgot password?</a><span>Don’t have an account? <a onclick="LIVE.authMode='up';LIVE.msg='';liveRender()">Sign up</a></span></div>`;
+}
+function profSignUpForm() {
+  return `<input type="text" autocomplete="given-name" placeholder="First name" value="${liveEsc(LIVE.f.fn)}" oninput="LIVE.f.fn=this.value">
+    <input type="text" autocomplete="family-name" placeholder="Last name" value="${liveEsc(LIVE.f.ln)}" oninput="LIVE.f.ln=this.value">
+    <input type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" value="${liveEsc(LIVE.f.em2)}" oninput="LIVE.f.em2=this.value">
+    <input type="password" autocomplete="new-password" placeholder="Password (6+ characters)" value="${liveEsc(LIVE.f.pw1)}" oninput="LIVE.f.pw1=this.value">
+    <input type="password" autocomplete="new-password" placeholder="Confirm password" value="${liveEsc(LIVE.f.pw2)}" oninput="LIVE.f.pw2=this.value">
+    <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveRegister()">Send verification link</button></div>
+    <div class="hint" style="margin:0 0 6px">We e-mail you a link. Open it to confirm your address, come back, press <b>Confirm sign up</b>, then sign in.</div>
+    <div class="auth-links"><span></span><span>Already registered? <a onclick="LIVE.authMode='in';LIVE.msg='';liveRender()">Sign in</a></span></div>`;
+}
+function liveRegister() {
+  const f = LIVE.f, fn = (f.fn || '').trim(), ln = (f.ln || '').trim(), em = (f.em2 || '').trim();
+  const bad = !fn ? 'Please type your first name.' : !ln ? 'Please type your last name.' :
+    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? 'Please type a valid email address.' :
+    (f.pw1 || '').length < 6 ? 'Password must be at least 6 characters.' :
+    f.pw1 !== f.pw2 ? 'The two passwords are not the same.' : '';
+  if (bad) { LIVE.msg = bad; liveRender(); return; }
+  LIVE.msg = 'Please wait…'; liveRender();
+  LB.liveCall('register', JSON.stringify({ first: fn, last: ln, email: em, pw: f.pw1 }));
+}
+function profVerifyHtml(st) {
+  return `<div class="live-dev" style="border-color:#f59e0b"><div><b>Verify your email</b></div>
+    <div class="live-sub">We sent a verification link to <b>${liveEsc(st.pending.email)}</b>. Open the email (check spam), tap the link, then press Confirm sign up.</div></div>
+    <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveCall('confirmverify')">Confirm sign up</button></div>
+    <div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="map-btn" onclick="liveCall('resendverify')">Resend link</button><button class="map-btn" onclick="liveCall('cancelsignup')">Cancel</button></div>`;
+}
+function profAccounts() { const accs = ((LIVE.st && LIVE.st.accounts) || []).filter((a) => !a.mon); return { accs: accs, real: accs.filter((a) => a.email) }; }
+
+// ---- header: avatar, name (if signed up) and the edit pen
+function profEditToggle() {
+  LIVE.editOpen = !LIVE.editOpen; LIVE.msg = '';
+  if (LIVE.editOpen) { const r = profAccounts().real[0]; if (r) { const parts = (r.name || '').trim().split(/\s+/); LIVE.f.efn = parts.shift() || ''; LIVE.f.eln = parts.join(' '); } }
+  liveRender();
+}
+function liveSaveProfile() {
+  const r = profAccounts().real[0]; if (!r) return;
+  const fn = (LIVE.f.efn || '').trim(), ln = (LIVE.f.eln || '').trim();
+  if (!fn || !ln) { LIVE.msg = 'Please type your first name and last name.'; liveRender(); return; }
+  LIVE.msg = 'Please wait…'; liveRender();
+  LB.liveCall('updateprofile', JSON.stringify({ uid: r.uid, name: fn + ' ' + ln }));
+}
+function profReset(email) { LIVE.f.email = email; liveAuth('reset'); }
+function profHead() {
+  const nmEl = document.getElementById('pf-nm'); if (!nmEl) return;
+  const { accs, real } = profAccounts();
+  let nm = 'Guest', sub = 'Not signed in';
+  if (real.length) { nm = real[0].name || real[0].email.split('@')[0]; sub = real[0].email; }
+  else if (accs.length) { nm = 'Code access'; sub = 'Monitoring with a code'; }
+  nmEl.textContent = nm; document.getElementById('pf-sub').textContent = sub;
+  document.getElementById('pf-avatar').textContent = real.length ? nm.trim().charAt(0).toUpperCase() : '👤';
+  const eb = document.getElementById('pf-edit');
+  if (!LIVE.editOpen) { eb.style.display = 'none'; eb.innerHTML = ''; return; }
+  eb.style.display = 'block';
+  if (!real.length) {
+    eb.innerHTML = `<div class="hint" style="margin:0 0 8px">Sign in first, then you can edit your profile.</div>
+      <div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="action" onclick="LIVE.editOpen=false;liveRender();openSection('sec-signin')">Sign in</button><button class="action" onclick="LIVE.editOpen=false;LIVE.authMode='up';liveRender();openSection('sec-signin')">Sign up</button></div>`;
+    return;
   }
-  if (LIVE.msg) h += '<div class="live-warn" id="live-msg">' + liveEsc(LIVE.msg) + '</div>';
-  box.innerHTML = h;
+  eb.innerHTML = `<div class="hint" style="margin:0 0 6px"><b>Edit profile</b></div>
+    <input type="text" autocomplete="given-name" placeholder="First name" value="${liveEsc(LIVE.f.efn)}" oninput="LIVE.f.efn=this.value">
+    <input type="text" autocomplete="family-name" placeholder="Last name" value="${liveEsc(LIVE.f.eln)}" oninput="LIVE.f.eln=this.value">
+    <input type="text" value="${liveEsc(real[0].email)}" readonly disabled>
+    <div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="action" onclick="liveSaveProfile()">Save</button><button class="map-btn" onclick="LIVE.editOpen=false;liveRender()">Cancel</button></div>
+    <div class="btn-row" style="grid-template-columns:1fr"><button class="map-btn" onclick="profReset('${liveEsc(real[0].email)}')">Send password reset email</button></div>` + liveMsgHtml();
+}
+
+// ---- the sections
+function profRender() {
+  if (!settingsOpen) return;
+  const el = (id) => document.getElementById(id);
+  const st = LIVE.st = liveGetState();
+  const secs = [el('p-signin'), el('p-monitor'), el('p-live')];
+  if (!LB || !st || !st.configured) {
+    const m = '<div class="hint" style="margin:0">' + (!LB ? 'Not available here.' : 'Not set up yet. The app owner connects a free Firebase project once (see docs/LIVE_SETUP.txt) and this starts working.') + '</div>';
+    secs.forEach((e) => { if (e) e.innerHTML = m; }); profHead(); return;
+  }
+  if (!LIVE.f.sname) LIVE.f.sname = st.selfName || st.deviceName || '';
+  const { accs, real } = profAccounts();
+  profHead();
+
+  // ----- Sign in
+  let h = '';
+  if (st.signupDone && !real.length) h += '<div class="hint" style="margin:0 0 6px;color:#86efac">✓ Email verified. Now sign in.</div>';
+  if (st.pending) h += profVerifyHtml(st);
+  real.forEach((a) => {
+    h += `<div class="live-dev" style="border-color:#22c55e"><div><b>${liveEsc(a.name || a.email)}</b></div><div class="live-sub">${liveEsc(a.email)}</div>
+      <div class="live-act"><button onclick="liveSignOut('${liveEsc(a.uid)}')">${LIVE.armed === 'out' + a.uid ? 'Tap again to sign out' : 'Sign out'}</button>
+      <button onclick="liveDeleteAccount('${liveEsc(a.uid)}')">${LIVE.armed === 'del' + a.uid ? 'Tap again to DELETE' : 'Delete account'}</button></div></div>`;
+  });
+  accs.filter((a) => !a.email).forEach((a) => {
+    h += `<div class="live-dev"><div><b>Code access only</b><span class="live-me">no email</span></div>
+      <div class="live-sub">This phone monitors with a code. The access is lost if the app data is cleared.</div>
+      <div class="live-act"><button onclick="LIVE.linkUid='${liveEsc(a.uid)}';liveRender()">Save with email</button><button onclick="liveSignOut('${liveEsc(a.uid)}')">${LIVE.armed === 'out' + a.uid ? 'Tap again to remove' : 'Remove'}</button></div>
+      ${LIVE.linkUid === a.uid ? `<input type="email" autocomplete="email" autocapitalize="none" placeholder="Email" value="${liveEsc(LIVE.f.lem)}" oninput="LIVE.f.lem=this.value"><input type="password" autocomplete="new-password" placeholder="Password (6+ characters)" value="${liveEsc(LIVE.f.lpw)}" oninput="LIVE.f.lpw=this.value"><div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="action" onclick="liveLinkEmail('${liveEsc(a.uid)}')">Save</button><button class="map-btn" onclick="LIVE.linkUid='';liveRender()">Cancel</button></div>` : ''}</div>`;
+  });
+  if (!real.length || LIVE.addOpen) {
+    h += LIVE.authMode === 'up' && !st.pending ? profSignUpForm() : profSignInForm();
+    if (LIVE.addOpen) h += '<div class="btn-row" style="grid-template-columns:1fr"><button class="map-btn" onclick="LIVE.addOpen=false;liveRender()">Cancel</button></div>';
+  } else h += '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="LIVE.addOpen=true;liveRender()">+ Sign in with another account</button></div>';
+  secs[0].innerHTML = h + liveMsgHtml();
+
+  // ----- Monitor: first "Generate code for my device", then the devices I monitor
+  h = `<div class="live-dev"><div><b>Generate code for my device</b></div>
+    <div class="live-sub">For this phone, so another person can monitor it. Only the person holding the phone can do this. Share the code with them.</div>`;
+  if (!st.selfOn) {
+    h += `<input type="text" maxlength="30" placeholder="Name of this phone" value="${liveEsc(LIVE.f.sname)}" oninput="LIVE.f.sname=this.value">
+      <div class="hint" style="margin:0 0 6px">By tapping Generate you allow the person who enters the code to see where this phone is, until you stop. No email or password is needed on this phone.</div>
+      <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveSelfStart()">${LIVE.armed === 'self' ? 'Tap again - this phone’s location will be uploaded' : 'Generate code'}</button></div>`;
+  } else {
+    h += `<div class="live-sub" style="margin-top:6px"><b>● Sharing this phone</b> as ${liveEsc(st.selfName || '')}</div>`;
+    if (!st.tracking) h += '<div class="live-warn">⚠ Background tracking is OFF, so your position is NOT being sent. Turn on Background tracking (Timeline).</div>';
+    else if (!st.hasFix) h += '<div class="live-warn">Waiting for the first GPS position…</div>';
+    if (st.selfCode) {
+      h += `<div class="live-sub" style="margin-top:6px">Code - read it to the monitor <span id="live-codeleft"></span></div>
+        <div style="font-size:1.7rem;font-weight:800;letter-spacing:4px">${liveEsc(liveGroupCode(st.selfCode))}</div>
+        <div class="live-act"><button onclick="liveSendSelfCode()">Send code</button><button onclick="liveCall('selfcode')">New code</button></div>`;
+    } else h += '<div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveCall(\'selfcode\')">Show a new code</button></div>';
+    h += '<div class="live-sub" style="margin-top:8px">People who can see this phone:</div><div id="live-selfmon"></div>' +
+      `<div class="btn-row" style="grid-template-columns:1fr"><button class="action danger-btn" onclick="liveSelfStop(false)">${LIVE.armed === 'selfstop' ? 'Tap again to stop' : 'Stop sharing this phone'}</button></div>
+       <div class="btn-row" style="grid-template-columns:1fr"><button class="action danger-btn" onclick="liveSelfStop(true)">${LIVE.armed === 'selfstopall' ? 'Tap again - this removes everyone' : 'Stop and remove all monitors + saved tracks'}</button></div>`;
+  }
+  // signed in on this phone = findable with that email + password (no extra switch)
+  if (real.length) {
+    const ra = real[0];
+    h += `<div class="live-sub" style="margin-top:10px">${ra.rep ? '● This phone is signed in as <b>' + liveEsc(ra.email) + '</b>, so a monitor can find it with this email and password.' : '○ This phone is not reporting to <b>' + liveEsc(ra.email) + '</b>.'}</div>
+      <div class="tiny-act"><button onclick="liveToggleRep('${liveEsc(ra.uid)}')">${ra.rep ? 'Stop reporting this phone' : (LIVE.armed === 'dev' + ra.uid ? 'Tap again to report' : 'Report this phone again')}</button></div>`;
+    if (ra.rep && !st.tracking) h += '<div class="live-warn">⚠ Background tracking is OFF, so your position is NOT being sent. Turn on Background tracking (Timeline).</div>';
+  }
+  h += '</div><div class="section-title" style="margin-top:16px">Monitor other devices</div>' +
+    `<div class="live-seg"><button class="${LIVE.mtab === 'email' ? 'on' : ''}" onclick="LIVE.mtab='email';liveRender()">Email &amp; password</button><button class="${LIVE.mtab === 'code' ? 'on' : ''}" onclick="LIVE.mtab='code';liveRender()">Code</button></div>`;
+  if (LIVE.mtab === 'email') {
+    h += `<div class="live-sub" style="margin:6px 0">Type the email and password <b>of the device you want to monitor</b> - not your own.</div>
+      <input type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Device email" value="${liveEsc(LIVE.f.me)}" oninput="LIVE.f.me=this.value">
+      <input type="password" autocomplete="new-password" placeholder="Device password" value="${liveEsc(LIVE.f.mp)}" oninput="LIVE.f.mp=this.value">
+      <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveMonitorEmail()">Start monitoring</button></div>`;
+  } else {
+    h += '<div class="live-sub" style="margin:6px 0">Type the code shown on the phone you want to watch. No account is needed.</div>';
+    if (accs.length > 1) h += '<select onchange="LIVE.f.joinUid=this.value">' + accs.map((a) => '<option value="' + liveEsc(a.uid) + '"' + ((LIVE.f.joinUid || (accs.find((x) => x.active) || {}).uid) === a.uid ? ' selected' : '') + '>Add to: ' + liveEsc(a.email || 'Code access only') + '</option>').join('') + '</select>';
+    h += `<input type="text" id="prof-addcode" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="14" placeholder="Code from the phone" value="${liveEsc(LIVE.f.code)}" oninput="LIVE.f.code=this.value">
+      <div class="btn-row" style="grid-template-columns:1fr"><button class="action" onclick="liveJoin()">Start monitoring</button></div>`;
+  }
+  h += '<div id="prof-devs"></div>';
+  secs[1].innerHTML = h + liveMsgHtml();
+
+  // ----- Live location sharing (temporary link)
+  secs[2].innerHTML = liveLinkHtml(st) + liveMsgHtml();
   liveTick();
-  if (accs.length) { liveRenderDevs(); liveRenderViewers(); liveRenderShared(); }
+  profRenderDevs();
+  if (st.selfOn) liveRenderSelfMon();
+}
+function liveMonitorEmail() {
+  const em = (LIVE.f.me || '').trim(), pw = LIVE.f.mp || '';
+  if (!em || !pw) { LIVE.msg = 'Please type the email and the password of the device you want to monitor.'; liveRender(); return; }
+  LIVE.msg = 'Please wait…'; liveRender();
+  LB.liveCall('monitoremail', JSON.stringify({ email: em, pw: pw }));
+}
+
+// ---- Land (ruler) and Overlay: switches in this menu; their buttons left the main screen
+function tglSync() {
+  const l = document.getElementById('tg-land'), o = document.getElementById('tg-overlay');
+  if (l) l.checked = !!isMeasureMode;
+  if (o) o.checked = !!ovPanelOpen;
+}
+function tglLand(on) {
+  if (on !== !!isMeasureMode) toggleMeasureMode();
+  tglSync();
+  if (on) closeSettings();                               // the map is needed to tap the corners
+}
+function tglOverlay(on) {
+  if (on) { if (!ovPanelOpen) ovOpenPanel(); } else if (ovPanelOpen) ovClosePanel();
+  tglSync();
+  if (on) closeSettings();
+}
+
+function profRenderDevs() {
+  const el = document.getElementById('prof-devs'); if (!el) return;
+  const st = LIVE.st;
+  if (LIVE.devs === null && LIVE.shared === null) { el.innerHTML = '<div class="hint">' + (st && st.signedIn ? 'Loading…' : 'No device added yet.') + '</div>'; return; }
+  const items = liveMapDevs();
+  (LIVE.shared || []).forEach((g) => { if (!(g.devices || []).length) items.push({ id: 'g_' + g.owner, name: g.email || 'Device', pending: true, owner: g.owner, via: g.via, own: false }); });
+  (LIVE.devs || []).forEach((g) => { if (g.mon && !liveAllDevs().some((d) => d.via === g.via)) items.push({ id: 'm_' + g.owner, name: g.email || 'Device', pending: true, mon: true, owner: g.owner, via: g.via, own: false }); });
+  items.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  LIVE.profItems = {}; items.forEach((d) => { LIVE.profItems[d.id] = d; });
+  let h = '';
+  if (LIVE.devErr) h += '<div class="live-warn">' + liveEsc(LIVE.devErr) + '</div>';
+  (LIVE.devs || []).forEach((g) => { if (g.err) h += '<div class="live-warn">' + liveEsc((g.mon ? g.email + ': ' : '') + g.err) + '</div>'; });
+  if (!items.length) { el.innerHTML = h + '<div class="hint">No device yet. Add one above with <b>Start monitoring</b>.</div>'; return; }
+  const todayIso = liveDayIso(liveTodayKey());
+  h += `<div class="live-dev" style="margin-top:10px"><div><b>Timeline · all devices</b></div>
+    <div class="live-sub">Every device follows this timeline (today by default). Tap one device on the map to open its own timeline.</div>
+    <input type="date" value="${liveEsc(LIVE.tlDate || todayIso)}" max="${todayIso}" onchange="LIVE.tlDate=this.value">
+    <div class="tiny-act"><button onclick="liveOpenTlAll((LIVE.tlDate || '').replace(/-/g, ''))">Open timeline</button><button onclick="liveZoomAll()">Show all on map</button></div></div>`;
+  h += items.map(profDevCard).join('');
+  el.innerHTML = h;
+}
+function profDevCard(d) {
+  const pos = typeof d.lat === 'number' && typeof d.lon === 'number', id = liveEsc(d.id);
+  const dot = '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + liveColor(d.id) + ';margin-right:6px"></span>';
+  const sub = d.pending ? 'Waiting for the first position…' : ((d.t ? 'Seen ' + liveAgo(d.t) : 'No position yet') + (typeof d.bat === 'number' && d.bat >= 0 ? ' · battery ' + d.bat + '%' : '') + (d.acc ? ' · ±' + d.acc + ' m' : ''));
+  return `<div class="live-dev"><div>${dot}<b>${liveEsc(d.name || d.model || 'Device')}</b>${d.me ? '<span class="live-me">this phone</span>' : ''}</div>
+    <div class="live-sub">${sub}</div>
+    <div class="tiny-act">${pos ? `<button onclick="liveShowDev('${id}')">Show map</button>` : ''}${d.pending ? '' : `<button onclick="liveOpenTl('${id}')">Timeline history</button>`}<button onclick="profDelDev('${id}')">${LIVE.armed === 'pd' + d.id ? 'Tap again to remove' : 'Remove device'}</button></div></div>`;
+}
+function profDelDev(id) {
+  const d = (LIVE.profItems || {})[id]; if (!d) return;
+  if (LIVE.armed !== 'pd' + id) { liveArm('pd' + id); return; }
+  liveDisarm();
+  if (d.mon) {                    // added with ITS email + password: only MY list changes, nothing of theirs is deleted
+    LIVE.ign[d.id] = d.owner; liveSaveIgn();
+    if (!liveAllDevs().some((x) => x.via === d.via)) { liveCall('signout', { uid: d.via }); return; }
+    liveSyncMap(); liveRender(); return;
+  }
+  if (d.own) { if (d.me) liveCall('setdevice', { on: false, uid: d.via }); liveCall('removedev', { id: d.id, via: d.via }); } else liveCall('leave', { owner: d.owner, via: d.via });
+}
+
+function liveSelfStart() {
+  const nm = (LIVE.f.sname || '').trim() || (LIVE.st && LIVE.st.deviceName) || '';
+  if (LIVE.armed !== 'self') { liveArm('self'); return; }
+  liveDisarm(); liveStartTrackingIfNeeded();
+  LIVE.selfMon = null; liveCall('selfstart', { name: nm });
+}
+function liveSelfStop(revoke) {
+  const k = revoke ? 'selfstopall' : 'selfstop';
+  if (LIVE.armed !== k) { liveArm(k); return; }
+  liveDisarm(); LIVE.selfMon = null; liveCall('selfstop', { revoke: !!revoke });
+}
+function liveSendSelfCode() {
+  const st = LIVE.st; if (!st || !st.selfCode) return;
+  LB.liveShareText('Watch my phone on BD Grid Map. Code: ' + liveGroupCode(st.selfCode) + ' (valid 10 minutes). Open ' + (st.siteUrl || '') + ' (or the app) > Profile > Monitor > Code > Add a code.');
+}
+function liveLoadSelfMon() { LIVE.selfT = Date.now(); LB.liveCall('selfmonitors', '{}'); }
+function liveRenderSelfMon() {
+  const el = document.getElementById('live-selfmon'); if (!el) return;
+  if (LIVE.selfMon === null) { el.innerHTML = '<div class="hint">Loading…</div>'; if (Date.now() - LIVE.selfT > 3000) liveLoadSelfMon(); return; }
+  if (!LIVE.selfMon.length) { el.innerHTML = '<div class="hint">Nobody yet. Give them the code above.</div>'; return; }
+  el.innerHTML = LIVE.selfMon.map((v) => '<div class="live-dev"><div><b>' + liveEsc(v.email || 'Monitor') + '</b></div><div class="live-sub">Can see this phone since ' + new Date(v.t || 0).toLocaleString() + '</div>' +
+    '<div class="live-act"><button onclick="liveSelfRemove(\'' + liveEsc(v.uid) + '\')">' + (LIVE.armed === 'sm' + v.uid ? 'Tap again to remove' : 'Remove') + '</button></div></div>').join('');
+}
+function liveSelfRemove(uid) { if (LIVE.armed !== 'sm' + uid) { liveArm('sm' + uid); return; } liveDisarm(); liveCall('selfremove', { uid: uid }); }
+function liveLinkEmail(uid) {
+  const em = (LIVE.f.lem || '').trim();
+  if (!em) { LIVE.msg = 'Please type your email.'; liveRender(); return; }
+  if (!LIVE.f.lpw) { LIVE.msg = 'Please type a password.'; liveRender(); return; }
+  LIVE.msg = 'Please wait…'; liveRender();
+  LB.liveCall('linkemail', JSON.stringify({ uid: uid, email: em, pw: LIVE.f.lpw }));
 }
 
 function liveStartTrackingIfNeeded() {
-  if (!NATIVE) {                              // website: the page itself must read the GPS (and stay open)
+  if (!NATIVE) {                              // website: the page itself reads the GPS (and must stay open)
     if (gpsWatchId === null) calibrateCurrentLocation();
     return;
   }
@@ -9400,6 +9659,23 @@ function liveToggleDevice() {
   liveDisarm(); liveStartTrackingIfNeeded();
   liveCall('setdevice', { name: name, on: true });
 }
+function liveToggleRep(uid) {              // this phone reports to ONE more / fewer account; the others are not touched
+  const st = LIVE.st; if (!st) return;
+  const a = (st.accounts || []).find((x) => x.uid === uid); if (!a) return;
+  const name = (LIVE.f.dname || '').trim() || st.deviceName;
+  if (a.rep) { liveCall('setdevice', { name: name, on: false, uid: uid }); return; }
+  if (LIVE.armed !== 'dev' + uid) { liveArm('dev' + uid); return; }
+  liveDisarm(); liveStartTrackingIfNeeded();
+  liveCall('setdevice', { name: name, on: true, uid: uid });
+}
+function liveRepAll() {
+  const st = LIVE.st; if (!st) return;
+  const accs = st.accounts || [], name = (LIVE.f.dname || '').trim() || st.deviceName;
+  if (accs.length && accs.every((x) => x.rep)) { liveCall('setdevice', { name: name, on: false, uid: '*' }); return; }
+  if (LIVE.armed !== 'devall') { liveArm('devall'); return; }
+  liveDisarm(); liveStartTrackingIfNeeded();
+  liveCall('setdevice', { name: name, on: true, uid: '*' });
+}
 function liveToggleMap() {
   LIVE.mapOn = !LIVE.mapOn;
   try { localStorage.setItem('bdgr_live_map', LIVE.mapOn ? '1' : '0'); } catch (e) { }
@@ -9408,7 +9684,7 @@ function liveToggleMap() {
 }
 function liveToggleVis(id, on) { if (on) delete LIVE.hidden[id]; else LIVE.hidden[id] = true; liveSyncMap(); }
 function liveSignOut(uid) { if (LIVE.armed !== 'out' + uid) { liveArm('out' + uid); return; } liveDisarm(); liveCall('signout', { uid: uid }); }
-function liveDeleteAccount() { if (LIVE.armed !== 'del') { liveArm('del'); return; } liveDisarm(); liveCall('delete'); }
+function liveDeleteAccount(uid) { if (LIVE.armed !== 'del' + uid) { liveArm('del' + uid); return; } liveDisarm(); liveCall('delete', { uid: uid }); }
 
 // ---------------------------------------------------------------- lists
 function liveLoadDevs(force) {
@@ -9428,11 +9704,12 @@ function liveDevCard(d, own) {
     (LIVE.mapOn && pos ? '<label class="live-sub" style="display:block;margin-top:4px"><input type="checkbox" style="width:auto;margin:0 4px 0 0" ' + (LIVE.hidden[d.id] ? '' : 'checked ') + 'onchange="liveToggleVis(\'' + id + '\',this.checked)">show on the map</label>' : '') + '</div>';
 }
 function liveRenderDevs() {
+  profRenderDevs();
   const el = document.getElementById('live-devs'); if (!el) return;
   if (LIVE.devErr) { el.innerHTML = '<div class="live-warn">' + liveEsc(LIVE.devErr) + '</div>'; return; }
   if (LIVE.devs === null) { el.innerHTML = '<div class="hint">Loading…</div>'; return; }
   const multi = LIVE.devs.length > 1;
-  el.innerHTML = LIVE.devs.map((g) => (multi ? '<div class="hint" style="margin:10px 0 2px"><b>' + liveEsc(g.email) + '</b></div>' : '') +
+  el.innerHTML = LIVE.devs.map((g) => (multi ? '<div class="hint" style="margin:10px 0 2px"><b>' + liveEsc(g.email) + '</b></div>' : '') + (g.err ? '<div class="live-warn">' + liveEsc(g.err) + '</div>' : '') +
     (g.devices.length ? g.devices.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).map((d) => liveDevCard(Object.assign({}, d, { owner: g.owner }), true)).join('')
       : '<div class="hint">No phone has reported to this account yet. On a phone: sign in and switch on “Report this phone”.</div>')).join('');
 }
@@ -9445,6 +9722,7 @@ function liveRenderViewers() {
     '<div class="live-act"><button onclick="liveRmViewer(\'' + liveEsc(v.uid) + '\')">' + (LIVE.armed === 'v' + v.uid ? 'Tap again to remove' : 'Remove') + '</button></div></div>').join('');
 }
 function liveRenderShared() {
+  profRenderDevs();
   const el = document.getElementById('live-shared'); if (!el) return;
   if (LIVE.shared === null) { el.innerHTML = '<div class="hint">Loading…</div>'; return; }
   if (!LIVE.shared.length) { el.innerHTML = '<div class="hint">Nothing shared with you yet.</div>'; return; }
@@ -9459,7 +9737,7 @@ function liveJoin() {
   const c = (LIVE.f.code || '').trim();
   if (!c) { LIVE.msg = 'Please type the code first.'; liveRender(); return; }
   LIVE.msg = 'Please wait…'; liveRender();
-  LB.liveCall('join', JSON.stringify({ code: c }));
+  LB.liveCall('joincode', JSON.stringify({ code: c, uid: LIVE.f.joinUid || '' }));
 }
 function liveRmViewer(uid) { if (LIVE.armed !== 'v' + uid) { liveArm('v' + uid); return; } liveDisarm(); liveCall('rmviewer', { uid: uid }); }
 function liveLeave(owner, via) { if (LIVE.armed !== 'l' + owner) { liveArm('l' + owner); return; } liveDisarm(); liveCall('leave', { owner: owner, via: via }); }
@@ -9470,40 +9748,65 @@ function liveRemoveDev(id) {
 }
 function liveShowDev(id) {
   const d = liveFindDev(id); if (!d || typeof d.lat !== 'number') return;
+  delete LIVE.hidden[id];
+  if (!LIVE.mapOn) { LIVE.mapOn = true; try { localStorage.setItem('bdgr_live_map', '1'); } catch (e) { } }
+  liveSyncMap();
   mapZoom = Math.max(mapZoom, 16);
   applyPin(d.lat, d.lon, { center: true, source: 'live' });
   const zl = document.getElementById('zoom-label'); if (zl) zl.textContent = 'Zoom: ' + mapZoom.toFixed(1);
-  closeSettings();
+  liveClosePanels();
   setStatus('Pin moved to “' + (d.name || 'phone') + '” - last seen ' + (d.t ? liveAgo(d.t) : 'a while ago') + '.');
 }
 
 // ---------------------------------------------------------------- track lines (timeline) of one phone, day by day
-const LTL = { dev: null, days: [], day: '', pts: [], timer: null };
-function liveDayLabel(k) { return k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8); }
+const LTL = { dev: null, all: null, dayDevs: {}, days: [], day: '', pts: [], timer: null };
+function liveTodayKey() { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+function liveDayIso(k) { return k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8); }
+function liveDayLabel(k) { return k === liveTodayKey() ? 'Today' : liveDayIso(k); }
+function liveTlPickDate(v) { const k = String(v || '').replace(/-/g, ''); if (/^\d{8}$/.test(k)) liveLoadDay(k); }
+function liveTapDev(tx, ty) {                          // a device tapped on the map -> only that device follows its own timeline
+  if (!LB || !LIVEMAP.devs.length) return false;
+  const rect = frameRect(), cx = lonToWorldX(mapCenterLon, mapZoom) - rect.width / 2, cy = latToWorldY(mapCenterLat, mapZoom) - rect.height / 2;
+  let best = null, bd = 30;
+  LIVEMAP.devs.forEach((d) => { const dist = Math.hypot(lonToWorldX(d.lon, mapZoom) - cx - tx, latToWorldY(d.lat, mapZoom) - cy - ty); if (dist < bd) { bd = dist; best = d; } });
+  if (!best) return false;
+  liveOpenTl(best.id); return true;
+}
 function liveTlClear() {
   clearInterval(LTL.timer); LTL.timer = null; LTL.pts = [];
-  LIVEMAP.tracks = []; LIVEMAP.scrub = null;
+  LIVEMAP.tracks = []; LIVEMAP.scrub = null; LIVEMAP.scrubs = [];
   const p = document.getElementById('ltl-play'); if (p) p.textContent = '▶ Play';
   const c = document.getElementById('ltl-ctl'); if (c) c.style.display = 'none';
   const s = document.getElementById('ltl-stats'); if (s) s.textContent = '';
 }
 function liveOpenTl(id) {
   const d = liveFindDev(id); if (!d) return;
-  liveTlClear(); LTL.dev = d; LTL.days = []; LTL.day = '';
+  liveTlClear(); LTL.dev = d; LTL.all = null; LTL.days = []; LTL.day = '';
   document.getElementById('live-tl').style.display = 'block';
-  document.getElementById('ltl-title').textContent = 'Track lines - ' + (d.name || 'phone');
+  document.getElementById('ltl-title').textContent = 'Timeline - ' + (d.name || 'device');
+  document.getElementById('ltl-allbtn').style.display = '';
   document.getElementById('ltl-days').innerHTML = '<span class="live-sub">Loading days…</span>';
-  closeSettings();
+  liveClosePanels();
   LB.liveCall('days', JSON.stringify({ owner: d.owner, dev: d.id, via: d.via }));
 }
 function liveCloseTl() {
-  liveTlClear(); LTL.dev = null;
+  liveTlClear(); LTL.dev = null; LTL.all = null;
   document.getElementById('live-tl').style.display = 'none';
   if (typeof drawMap === 'function') drawMap();
 }
 function liveLoadDay(day) {
+  if (LTL.all) {                                        // all phones of all accounts together
+    liveTlClear(); LTL.day = day;
+    Array.from(document.getElementById('ltl-days').children).forEach((b) => { b.className = 'ltl-b' + (b.getAttribute('data-day') === day ? ' on' : ''); });
+    document.getElementById('ltl-stats').textContent = 'Loading…';
+    const ids = LTL.dayDevs[day];
+    const di = document.getElementById('ltl-date'); if (di) { di.value = liveDayIso(day); di.max = liveDayIso(liveTodayKey()); }
+    LB.liveCall('alltrail', JSON.stringify({ day: day, devs: ids ? LTL.all.filter((d) => ids.indexOf(d.dev) >= 0) : LTL.all }));
+    return;
+  }
   const d = LTL.dev; if (!d) return;
   liveTlClear(); LTL.day = day;
+  const di = document.getElementById('ltl-date'); if (di) { di.value = liveDayIso(day); di.max = liveDayIso(liveTodayKey()); }
   Array.from(document.getElementById('ltl-days').children).forEach((b) => { b.className = 'ltl-b' + (b.getAttribute('data-day') === day ? ' on' : ''); });
   document.getElementById('ltl-stats').textContent = 'Loading…';
   LB.liveCall('trail', JSON.stringify({ owner: d.owner, dev: d.id, via: d.via, day: day }));
@@ -9517,12 +9820,63 @@ function liveTlDays(ok, payload) {
   box.innerHTML = days.map((k) => '<button class="ltl-b" data-day="' + k + '" onclick="liveLoadDay(\'' + k + '\')">' + liveDayLabel(k) + '</button>').join('');
   liveLoadDay(days[0]);
 }
+function liveTlTargets() {                              // every phone once, my own accounts first
+  const seen = {}, out = [];
+  const add = (d) => { if (!seen[d.id]) { seen[d.id] = 1; out.push({ owner: d.owner, dev: d.id, via: d.via, name: d.name || d.model || 'Phone' }); } };
+  liveAllDevs().filter((d) => d.own).forEach(add); liveAllDevs().forEach(add);
+  return out;
+}
+function liveOpenTlAll(day) {
+  const devs = liveTlTargets(); if (!devs.length) { showToast('No phones yet.'); return; }
+  liveTlClear(); LTL.dev = null; LTL.all = devs; LTL.days = []; LTL.day = ''; LTL.dayDevs = {}; LTL.want = (typeof day === 'string' && /^\d{8}$/.test(day)) ? day : liveTodayKey();
+  document.getElementById('ltl-allbtn').style.display = 'none';
+  document.getElementById('live-tl').style.display = 'block';
+  document.getElementById('ltl-title').textContent = 'Timeline - all devices (' + devs.length + ')';
+  document.getElementById('ltl-days').innerHTML = '<span class="live-sub">Loading days…</span>';
+  liveClosePanels();
+  LB.liveCall('alldays', JSON.stringify({ devs: devs }));
+}
+function liveTlAllDays(ok, payload) {
+  const box = document.getElementById('ltl-days');
+  if (!ok) { box.innerHTML = '<span class="live-warn">' + liveEsc(payload) + '</span>'; return; }
+  let m = {}; try { m = JSON.parse(payload); } catch (e) { }
+  const today = liveTodayKey(); if (!m[today]) m[today] = [];
+  const days = Object.keys(m).sort().reverse();
+  LTL.days = days; LTL.dayDevs = m;
+  box.innerHTML = days.map((k) => '<button class="ltl-b" data-day="' + k + '" onclick="liveLoadDay(\'' + k + '\')">' + liveDayLabel(k) + (m[k].length ? ' · ' + m[k].length : '') + '</button>').join('');
+  liveLoadDay(/^\d{8}$/.test(LTL.want || '') ? LTL.want : today);
+}
+function liveTlAllTrail(ok, payload) {
+  const stats = document.getElementById('ltl-stats'); if (!LTL.all) return;
+  if (!ok) { stats.textContent = payload; return; }
+  let raw = []; try { raw = JSON.parse(payload); } catch (e) { }
+  const tracks = [], merged = [], lines = [];
+  raw.forEach((r) => {
+    const dv = LTL.all.find((d) => d.dev === r.dev) || {};
+    const pts = (r.pts || []).filter((p) => isFinite(p.a) && isFinite(p.o)).map((p) => ({ lat: p.a, lon: p.o, t: p.t }));
+    if (!pts.length) return;
+    const color = liveColor(r.dev);
+    tracks.push({ id: r.dev, name: dv.name, color: color, pts: pts });
+    pts.forEach((p) => merged.push({ lat: p.lat, lon: p.lon, t: p.t }));
+    let km = 0; for (let i = 1; i < pts.length; i++) km += getDistanceMeters(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 1000;
+    lines.push('<span style="color:' + color + '">●</span> ' + liveEsc(dv.name || 'Phone') + ' ' + km.toFixed(1) + ' km');
+  });
+  if (!tracks.length) { stats.textContent = 'No track on ' + liveDayLabel(LTL.day) + ' - the devices are shown where they are now.'; return; }
+  merged.sort((x, y) => x.t - y.t);
+  LTL.pts = merged; LIVEMAP.tracks = tracks;
+  stats.innerHTML = liveDayLabel(LTL.day) + ' · ' + tracks.length + ' phone' + (tracks.length > 1 ? 's' : '') + '<br>' + lines.join(' &nbsp; ');
+  const r = document.getElementById('ltl-range'); r.max = String(merged.length - 1); r.value = String(merged.length - 1);
+  document.getElementById('ltl-ctl').style.display = 'block';
+  fitMapToPoints(merged);
+  const zl = document.getElementById('zoom-label'); if (zl) zl.textContent = 'Zoom: ' + mapZoom.toFixed(1);
+  liveScrub(merged.length - 1);                         // the parent timeline starts at the latest moment of the chosen day
+}
 function liveTlTrail(ok, payload) {
   const stats = document.getElementById('ltl-stats'), d = LTL.dev; if (!d) return;
   if (!ok) { stats.textContent = payload; return; }
   let raw = []; try { raw = JSON.parse(payload); } catch (e) { }
   const pts = raw.filter((p) => isFinite(p.a) && isFinite(p.o)).map((p) => ({ lat: p.a, lon: p.o, t: p.t }));
-  if (!pts.length) { stats.textContent = 'No points on this day.'; return; }
+  if (!pts.length) { stats.textContent = 'No points on ' + liveDayLabel(LTL.day) + '.'; return; }
   LTL.pts = pts; LIVEMAP.tracks = [{ id: d.id, name: d.name, color: liveColor(d.id), pts: pts }];
   let km = 0; for (let i = 1; i < pts.length; i++) km += getDistanceMeters(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 1000;
   stats.textContent = liveDayLabel(LTL.day) + ' · ' + pts.length + ' points · ' + km.toFixed(1) + ' km · ' + new Date(pts[0].t).toLocaleTimeString() + ' → ' + new Date(pts[pts.length - 1].t).toLocaleTimeString();
@@ -9534,9 +9888,12 @@ function liveTlTrail(ok, payload) {
 }
 function liveScrub(i) {
   const p = LTL.pts[i]; if (!p) return;
-  LIVEMAP.scrub = { lat: p.lat, lon: p.lon };
+  if (LTL.all) {                                        // every phone is drawn where it was at this moment
+    LIVEMAP.scrub = null;
+    LIVEMAP.scrubs = LIVEMAP.tracks.map((tr) => { let q = tr.pts[0]; for (let k = 0; k < tr.pts.length && tr.pts[k].t <= p.t; k++) q = tr.pts[k]; return { lat: q.lat, lon: q.lon, color: tr.color }; });
+  } else LIVEMAP.scrub = { lat: p.lat, lon: p.lon };
   document.getElementById('ltl-range').value = String(i);
-  document.getElementById('ltl-time').textContent = new Date(p.t).toLocaleTimeString() + '  (' + (i + 1) + ' / ' + LTL.pts.length + ')';
+  document.getElementById('ltl-time').textContent = new Date(p.t).toLocaleString() + '  (' + (i + 1) + ' / ' + LTL.pts.length + ')';
   if (typeof drawMap === 'function') drawMap();
 }
 function livePlay() {
@@ -9555,12 +9912,17 @@ function livePlay() {
 
 // ---------------------------------------------------------------- refresh timers + answers from Java
 function liveTick() {                                   // once a second while the panel is open
-  const sec = document.getElementById('sec-live'); if (!sec || !sec.classList.contains('open')) return;
+  if (!settingsOpen) return;
   const st = LIVE.st; if (!st) return;
   if (st.sharing) {
     const left = st.shareExp - Date.now();
     if (left <= 0) { liveRender(); return; }
     const el = document.getElementById('live-left'); if (el) el.textContent = 'Time left: ' + liveLeft(st.shareExp);
+  }
+  if (st.selfOn) {
+    const ce = document.getElementById('live-codeleft');
+    if (ce && st.selfCodeExp) { if (st.selfCodeExp - Date.now() <= 0) { liveRender(); return; } ce.textContent = '(valid ' + liveLeft(st.selfCodeExp) + ')'; }
+    if (Date.now() - LIVE.selfT > 15000) liveLoadSelfMon();
   }
   const now = Date.now();                               // load / refresh what is missing (never more than once per 3 s)
   if (st.signedIn && (now - LIVE.devT > 20000 || (LIVE.devs === null && now - LIVE.devT > 3000))) liveLoadDevs();
@@ -9568,17 +9930,24 @@ function liveTick() {                                   // once a second while t
 }
 function liveBgPoll() {                                 // keeps the phones on the map fresh when the panel is closed
   if (!LB || !LIVE.mapOn) return;
-  const sec = document.getElementById('sec-live'); if (sec && sec.classList.contains('open')) return;
+  if (settingsOpen) return;
   const st = liveGetState(); if (st && st.signedIn) { liveLoadDevs(); liveLoadShared(); }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
 window.liveResult = function (op, ok, payload) {
+  if (!ok && op === 'signin') setTimeout(() => { if (LIVE.st && LIVE.st.pending) openSection('sec-signin'); }, 80);
+  if (op === 'alldays') { liveTlAllDays(ok, payload); return; }
+  if (op === 'alltrail') { liveTlAllTrail(ok, payload); return; }
   if (op === 'days') { liveTlDays(ok, payload); return; }
   if (op === 'trail') { liveTlTrail(ok, payload); return; }
   if (op === 'devices') {
     LIVE.loading = false;
     if (ok) { try { LIVE.devs = JSON.parse(payload); LIVE.devErr = ''; } catch (e) { } } else { LIVE.devErr = payload; if (LIVE.devs === null) LIVE.devs = []; }
     liveRecolor(); liveRenderDevs(); liveRenderShared(); liveSyncMap(); return;
+  }
+  if (op === 'selfmonitors') {
+    if (ok) { try { LIVE.selfMon = JSON.parse(payload); } catch (e) { } } else if (LIVE.selfMon === null) LIVE.selfMon = [];
+    liveRenderSelfMon(); return;
   }
   if (op === 'viewers' || op === 'shared') {
     if (ok) { try { LIVE[op] = JSON.parse(payload); LIVE.extraErr = ''; } catch (e) { } } else { LIVE.extraErr = payload; if (LIVE[op] === null) LIVE[op] = []; }
@@ -9587,10 +9956,28 @@ window.liveResult = function (op, ok, payload) {
   }
   if (!ok) { LIVE.msg = payload; liveRender(); return; }
   if (op === 'invite') { try { LIVE.invite = JSON.parse(payload); } catch (e) { } liveRender(); liveSendCode(); return; }
-  if (op === 'join') { LIVE.msg = payload; LIVE.f.code = ''; liveRender(); liveLoadExtras(); return; }
+  if (op === 'register') { LIVE.f.pw1 = ''; LIVE.f.pw2 = ''; LIVE.msg = 'We sent a verification link to your email. Open it, then press Confirm sign up.'; liveRender(); return; }
+  if (op === 'resendverify') { LIVE.msg = payload; liveRender(); return; }
+  if (op === 'confirmverify') {
+    let sd = ''; try { sd = JSON.parse(payload).signupDone || ''; } catch (e) { }
+    LIVE.authMode = 'in'; LIVE.f.email = sd || LIVE.f.email; LIVE.f.pw = ''; LIVE.msg = 'Sign up complete. Now sign in.'; liveRender(); openSection('sec-signin'); return;
+  }
+  if (op === 'monitoremail') {
+    let r = {}; try { r = JSON.parse(payload); } catch (e) { r = { msg: String(payload) }; }
+    LIVE.f.me = ''; LIVE.f.mp = ''; LIVE.msg = r.msg || 'Added.'; LIVE.devs = null;
+    Object.keys(LIVE.ign).forEach((k) => { if (LIVE.ign[k] === r.uid) delete LIVE.ign[k]; }); liveSaveIgn();
+    liveRender(); liveLoadDevs(true); return;
+  }
+  if (op === 'cancelsignup') { LIVE.msg = ''; liveRender(); return; }
+  if (op === 'updateprofile') { LIVE.editOpen = false; LIVE.msg = 'Profile saved.'; liveRender(); return; }
+  if (op === 'join' || op === 'joincode') { LIVE.addDev = false; LIVE.msg = payload; LIVE.f.code = ''; LIVE.devs = null; liveRender(); liveLoadDevs(true); liveLoadShared(); return; }
+  if (op === 'linkemail') { LIVE.msg = 'Saved. You can now sign in with this email on any device.'; LIVE.linkUid = ''; LIVE.f.lem = ''; LIVE.f.lpw = ''; liveRender(); return; }
+  if (op === 'selfstart' || op === 'selfcode' || op === 'selfstop') { LIVE.msg = ''; if (op !== 'selfcode') LIVE.selfMon = null; liveRender(); if (op !== 'selfstop') liveLoadSelfMon(); return; }
+  if (op === 'selfremove') { liveLoadSelfMon(); liveRender(); return; }
   if (op === 'rmviewer' || op === 'leave') { liveRender(); liveLoadExtras(); return; }
   if (op === 'removedev') { liveRender(); liveLoadDevs(true); return; }
-  if (op === 'signin' || op === 'signup') { LIVE.f.pw = ''; LIVE.f.email = ''; LIVE.addOpen = false; LIVE.devs = null; LIVE.shared = null; LIVE.viewers = null; LIVE.devErr = ''; LIVE.extraErr = ''; LIVE.invite = null; }
+  if (op === 'signin') { try { liveStartTrackingIfNeeded(); } catch (e) { } }
+  if (op === 'signin' || op === 'signup') { LIVE.msg = ''; LIVE.f.pw = ''; LIVE.f.email = ''; LIVE.addOpen = false; LIVE.devs = null; LIVE.shared = null; LIVE.viewers = null; LIVE.devErr = ''; LIVE.extraErr = ''; LIVE.invite = null; }
   if (op === 'signout' || op === 'delete') { LIVE.devs = null; LIVE.shared = null; LIVE.viewers = null; LIVE.invite = null; LIVE.devErr = ''; LIVE.extraErr = ''; liveSyncMap(); }
   if (op === 'setactive') { LIVE.viewers = null; LIVE.invite = null; LIVE.extraErr = ''; }
   if (op === 'reset') LIVE.msg = payload;
@@ -9601,7 +9988,7 @@ window.liveResult = function (op, ok, payload) {
 };
 (function () {                                          // refresh the panel whenever it is opened
   const orig = toggleSection;
-  toggleSection = function (id) { orig(id); if (id === 'sec-live') liveRender(); };
+  toggleSection = function (id) { orig(id); };
   setInterval(liveTick, 1000);
   setInterval(liveBgPoll, 15000);
   liveRender();
